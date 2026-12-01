@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schedule Taiwan (offline)</title>
+<style id="appcss">
+/* VOICE: a working planner, calm and exact, like the wall plan in a service office.
+   IDEA: the paper week-planner on the wall: lanes of people and customers, KW columns, coloured magnet strips.
+   PICTURE: the board itself, full width, with a today line and coloured bars per project.
+   COLOUR and TYPE: Dr. Schenk grey header with yellow accent; project colours carry the bars; Inter Tight + Inter.
+   LAYOUT: modest title bar, the board fills the screen, upcoming list and checks underneath. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#16181a);--panel:light-dark(#ffffff,#1f2225);--ink:light-dark(#1c1c1c,#ececec);--mute:light-dark(#6b6b6b,#a4a8ad);--line:light-dark(#e3e3e0,#2c3035);--line2:light-dark(#c9c9c5,#40454b);--bar:#4a4a4a;--yel:#ffd200;--mag:#c8006e;--today:#e30613;--hol:light-dark(#b9b9b6,#5d6166);--phc:light-dark(rgba(120,120,115,.22),rgba(200,200,200,.14));--holink:light-dark(#2b2b2b,#f1f1f1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:40px;padding:0 14px;border:1px solid var(--line2);background:var(--panel);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+button.primary{background:var(--yel);border-color:var(--yel);color:#1c1c1c;font-weight:600}
+button.danger{color:var(--today);border-color:currentColor}
+.top{background:var(--bar);color:#fff;padding:14px max(2vw,14px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;border-bottom:5px solid var(--yel)}
+.top h1{font:700 26px/1.05 "Inter Tight",Arial,sans-serif;margin:0}
+.top p{margin:2px 0 0;color:#d8d8d8;font-size:13px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.tools button,.tools select,.tools input{background:#5a5a5a;border-color:#6d6d6d;color:#fff}
+.tools button.primary{background:var(--yel);color:#1c1c1c;border-color:var(--yel)}
+.tools input{min-height:40px;border-radius:6px;border:1px solid #6d6d6d;padding:0 10px;width:170px;font-size:16px}
+.tools select{min-height:40px;border-radius:6px;padding:0 8px}
+.years{display:flex;gap:4px}.years button{padding:0 10px}
+.status{padding:8px max(2vw,14px);font-size:13px;color:var(--mute);min-height:18px}
+.status.warn{color:var(--today)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;padding:0 max(2vw,14px) 10px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border-radius:15px;border:1px solid var(--line2);background:var(--panel);font-size:13px;cursor:pointer}
+.chip i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.chip[data-drag]{cursor:grab;touch-action:none;user-select:none}
+.chip[data-drag]:hover{border-color:var(--ink)}
+.chip.ghost{position:fixed;z-index:60;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.3);cursor:grabbing}
+.legend .hint{font-size:13px;color:var(--mute);margin-right:4px}
+.track.drop{outline:2px solid var(--yel);outline-offset:-2px}
+.preview{position:absolute;top:4px;height:28px;border:2px dashed var(--ink);border-radius:4px;background:rgba(255,210,0,.25);pointer-events:none;z-index:3}
+body.dragging,body.dragging *{cursor:grabbing!important}
+.legend label{font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center;margin-left:auto}
+.wrap{padding:0 max(2vw,14px)}
+.board{overflow:auto;max-height:calc(100vh - 190px);background:var(--panel);border:1px solid var(--line2);border-radius:8px;position:relative}
+.grid{position:relative}
+.hd{position:sticky;top:0;z-index:5;display:flex;background:var(--panel);border-bottom:1px solid var(--line2)}
+.corner{position:sticky;left:0;z-index:6;flex:none;background:var(--panel);border-right:1px solid var(--line2);padding:8px 10px;font-size:12px;color:var(--mute);display:flex;align-items:flex-end}
+.scale{position:relative;flex:none;height:46px}
+.mo,.wk{position:absolute;white-space:nowrap;overflow:hidden;font-size:12px;padding-left:5px}
+.mo{top:0;height:22px;line-height:22px;color:var(--ink);font-weight:600;border-left:1px solid var(--line2)}
+.mo.y{border-left:2px solid var(--ink)}
+.wk{top:22px;height:24px;line-height:24px;color:var(--mute);border-left:1px solid var(--line)}
+.wk.now{background:var(--yel);color:#1c1c1c;font-weight:600}
+.row{display:flex;border-bottom:1px solid var(--line)}
+.lname{position:sticky;left:0;z-index:3;flex:none;background:var(--panel);border-right:1px solid var(--line2);padding:6px 10px;font-size:13px;font-weight:600;display:flex;align-items:center}
+.row.me .lname{box-shadow:inset 4px 0 0 var(--yel)}
+.row.me .track{background-color:light-dark(#fffdf0,#23221a)}
+.row.sec{border-bottom:1px solid var(--line2)}
+.row.sec .lname,.row.sec .track{background:light-dark(#ecece8,#26292d);font-size:12px;font-weight:700;color:var(--mute);padding-top:0;padding-bottom:0}
+.row.secpot{border-top:3px solid var(--line2)}
+.row.spacer{border-bottom:0}
+.track{position:relative;flex:none;cursor:copy}
+.track.ro{cursor:default}
+.yl{position:absolute;top:0;bottom:0;border-left:2px solid var(--line2);pointer-events:none}
+.tl{position:absolute;top:0;bottom:0;border-left:2px solid var(--today);z-index:2;pointer-events:none}
+.bar{position:absolute;height:24px;border-radius:4px;padding:0 6px;font-size:12px;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:1px solid rgba(0,0,0,.18);box-shadow:0 1px 1px rgba(0,0,0,.12);z-index:1}
+.bar:hover,.bar:focus-visible{z-index:4;outline:2px solid var(--ink)}
+.rh{position:absolute;top:-1px;bottom:-1px;width:9px;cursor:ew-resize;z-index:2;touch-action:none}
+.rh.l{left:-2px}.rh.r{right:-2px}
+.bar:hover .rh{background:rgba(0,0,0,.28)}
+.bar.sizing{outline:2px dashed var(--ink);z-index:5}
+body.sizing,body.sizing *{cursor:ew-resize!important}
+.pchecks{display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 0}
+.db .pchecks label{display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:15px;min-height:32px}
+.pchecks input{min-height:auto!important;width:18px;height:18px}
+.flabel{font-size:13px;color:var(--mute)}
+.ph{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--phc) 0 4px,transparent 4px 8px);pointer-events:auto;cursor:help}
+.phm{position:absolute;top:40px;height:6px;background:var(--hol);cursor:help}
+.lname.none{color:var(--mute);font-weight:400}
+.list li.phl{cursor:default}.list .phi{background:repeating-linear-gradient(135deg,var(--hol) 0 3px,transparent 3px 6px);border:1px solid var(--line2)}
+.bar.tent{border:2px dashed rgba(0,0,0,.55);background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.35) 0 6px,transparent 6px 12px)!important}
+.bar.dim{opacity:.13}
+.bar.warn::after{content:"!";display:inline-block;margin-left:5px;width:15px;height:15px;line-height:15px;border-radius:50%;background:var(--today);color:#fff;text-align:center;font-weight:700;font-size:11px}
+.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;padding:18px max(2vw,14px) 40px}
+.lower h2{font:700 20px/1.1 "Inter Tight",Arial,sans-serif;margin:0 0 10px}
+.card{background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:16px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.list li:first-child{border-top:0}
+.list .when{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.list .when b{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.list .what{display:flex;gap:8px;align-items:flex-start}
+.list .what i{flex:none;width:12px;height:12px;border-radius:3px;margin-top:4px}
+.list small{display:block;color:var(--mute)}
+.empty{color:var(--mute);font-size:14px}
+dialog{border:0;border-radius:10px;padding:0;background:var(--panel);color:var(--ink);width:min(560px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,20,20,.45)}
+.dh{background:var(--bar);color:#fff;padding:14px 18px;border-bottom:4px solid var(--yel);font:700 19px "Inter Tight",Arial,sans-serif}
+.db{padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.db .full{grid-column:1/-1}
+.db label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.db input,.db select,.db textarea{font-size:16px;min-height:42px;padding:6px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);color:var(--ink)}
+.db textarea{min-height:70px;resize:vertical}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg label{flex-direction:row;display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px;min-height:36px}
+.seg input{min-height:auto}
+.meta{grid-column:1/-1;font-size:12px;color:var(--mute)}
+.meta.note{color:var(--mag)}
+.df{display:flex;gap:8px;padding:12px 18px 16px;justify-content:flex-end;flex-wrap:wrap}
+.df .sp{margin-right:auto}
+.mg{max-height:60vh;overflow:auto;padding:12px 18px}
+.mg h3{font:700 16px "Inter Tight",Arial,sans-serif;margin:14px 0 6px}
+.mrow{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.mrow input[type=text]{flex:1;min-height:36px;border:1px solid var(--line2);border-radius:6px;padding:0 8px;background:var(--bg);font-size:15px}
+.mrow input[type=color]{width:40px;height:36px;padding:0;border:0;background:none}
+.mrow button{min-height:36px;padding:0 10px}
+.mrow .pl{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mute);white-space:nowrap}
+.mrow small{color:var(--mute);font-size:12px;width:62px;text-align:right}
+.otext{font-size:14px;color:var(--mute);margin:4px 0 10px}
+.filebtn{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line2);border-radius:6px;cursor:pointer;font-size:15px}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.filebtn:focus-within{outline:3px solid var(--yel)}
+.chg{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.chg small{display:block;color:var(--mute)}.chg .cf{color:var(--today)}
+#oApply{background:var(--yel);color:#1c1c1c;border-color:var(--yel);margin-right:auto}
+.offbar{background:var(--mag);color:#fff;padding:6px max(2vw,14px);font-size:14px;font-weight:600}
+.lname .dot{width:10px;height:10px;border-radius:3px;margin-right:8px;flex:none}
+.ctx{position:fixed;z-index:80;min-width:230px;max-width:300px;max-height:calc(100vh - 16px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.3);padding:6px 0;font-size:14px}
+.ctx .ch{padding:6px 14px 4px;font-size:12px;color:var(--mute);font-weight:600}
+.ctx .ct{padding:4px 14px 8px;font:700 15px "Inter Tight",Arial,sans-serif;border-bottom:1px solid var(--line);margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctx button{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;border:0;border-radius:0;background:none;padding:0 14px;text-align:left;font-size:14px;cursor:pointer}
+.ctx button:hover,.ctx button:focus-visible{background:light-dark(#f1f1ee,#2a2d31);outline:none}
+.ctx button.danger{color:var(--today)}
+.ctx button i{width:10px;height:10px;border-radius:3px;flex:none}
+.ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.hc{position:fixed;z-index:70;max-width:320px;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-top:4px solid var(--hcc,var(--yel));border-radius:8px;padding:10px 12px;box-shadow:0 10px 28px rgba(0,0,0,.25);font-size:13px;pointer-events:none}
+.hc b{display:block;font:700 15px "Inter Tight",Arial,sans-serif;margin-bottom:4px}
+.hc dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0}
+.hc dt{color:var(--mute)}.hc dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.hc hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+.pcard{border-bottom:1px solid var(--line);padding:8px 0}
+.pcard .mrow{border:0;padding:2px 0}
+.pcard .mrow input[type=text].sm{flex:1 1 120px}
+.pcard textarea{width:100%;min-height:44px;border:1px solid var(--line2);border-radius:6px;padding:6px 8px;background:var(--bg);font-size:14px;resize:vertical}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--bar);color:#fff;padding:10px 14px;border-radius:8px;display:none;gap:12px;align-items:center;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast.show{display:flex}.toast button{background:var(--yel);color:#1c1c1c;border:0;min-height:34px}
+@media(max-width:600px){.tools{margin-left:0}.tools input{width:100%;flex:1 1 100%}.board{max-height:70vh}.db{grid-template-columns:1fr}.list li{grid-template-columns:96px minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.board{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<div class="offbar" id="offbar"></div>
+
+<header class="top">
+  <div><h1>Schedule Taiwan</h1><p>Who works on which project, by calendar week</p></div>
+  <div class="tools">
+    <button id="today" type="button">Today</button>
+    <div class="years" id="years"></div>
+    <input id="q" type="search" placeholder="Search entries" aria-label="Search entries">
+    <select id="zoom" aria-label="Zoom"><option value="56">Compact</option><option value="98" selected="">Normal</option><option value="154">Wide</option></select>
+    <button id="add" class="primary" type="button">+ New entry</button>
+    <button id="manage" type="button">People &amp; projects</button>
+    <button id="offline" type="button">Export</button>
+  </div>
+</header>
+<div id="status" class="status">Loading the schedule…</div>
+<section class="legend" id="legend" aria-label="Projects to drag onto the calendar"></section>
+<main class="wrap"><div class="board" id="board"></div></main>
+<section class="lower">
+  <div class="card"><h2>Next 4 weeks</h2><ol class="list" id="upcoming"></ol></div>
+  <div class="card"><h2>Worth a look</h2><ul class="list" id="checks"></ul></div>
+</section>
+
+<dialog id="dlg">
+  <form id="ef" method="dialog">
+    <div class="dh" id="dt">Entry</div>
+    <div class="db">
+      <label class="full">Title<input id="fTitle" required="" maxlength="200"></label>
+      <label>Project<select id="fProject"></select></label>
+      <label class="full">Person<select id="fPers"></select></label>
+      <label>From<input id="fStart" type="date" required=""></label>
+      <label>To<input id="fEnd" type="date" required=""></label>
+      <div class="full seg">
+        <label><input type="radio" name="kind" value="project" checked=""> Trip / project work</label>
+        <label><input type="radio" name="kind" value="holiday"> Holiday / day off (gray)</label>
+        <label><input type="checkbox" id="fTent"> Tentative</label>
+      </div>
+      <input id="fPeople" type="hidden">
+      <label class="full">Notes<textarea id="fNotes" maxlength="2000"></textarea></label>
+      <div class="meta" id="fMeta"></div>
+    </div>
+    <div class="df">
+      <button type="button" class="danger sp" id="fDel">Delete</button>
+      <button type="button" id="fAssign" hidden="">Assign people…</button>
+      <button type="button" id="fCancel">Cancel</button>
+      <button type="submit" class="primary" id="fSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="mdlg">
+  <div class="dh">People &amp; projects</div>
+  <div class="mg">
+    <h3>People</h3><div id="mPers"></div>
+    <div class="mrow"><input type="text" id="newPers" placeholder="Name of a person"><button type="button" id="addPers">Add</button></div>
+    <h3>Projects</h3><div id="mProj"></div>
+    <div class="mrow"><input type="text" id="newProj" placeholder="New project name"><button type="button" id="addProj">Add</button></div>
+  </div>
+  <div class="df"><button type="button" class="primary" id="mClose">Done</button></div>
+</dialog>
+<dialog id="odlg">
+  <div class="dh" id="oTitle">Export</div>
+  <div class="mg" id="oOnline">
+    <h3>1 · Take the plan offline</h3>
+    <p class="otext">Downloads a single HTML file with the current plan. Open it in Chrome or Edge on your laptop. It works without internet and keeps your edits in that browser.</p>
+    <button type="button" class="primary" id="oDownload">Download offline copy (.html)</button>
+    <h3>2 · Bring your offline changes back</h3>
+    <p class="otext">In the offline copy, click “Export” › “Export changes”. Then pick that .json file here. You'll see every change before anything is saved.</p>
+    <label class="filebtn"><input type="file" id="oFile" accept=".json,application/json"> Choose changes file…</label>
+    <div id="oPreview"></div>
+  </div>
+  <div class="mg" id="oOffline" hidden="">
+    <p class="otext" id="oInfo"></p>
+    <button type="button" class="primary" id="oExport">Export changes (.json)</button>
+    <p class="otext">Then open the shared board online, click “Export” › “Choose changes file…” and pick the exported file.</p>
+    <div id="oOld"></div>
+    <h3>Start over</h3>
+    <p class="otext">Throws away all changes made in this offline copy.</p>
+    <button type="button" class="danger" id="oDiscard">Discard my offline changes</button>
+  </div>
+  <div class="df"><button type="button" class="danger sp" id="oApply" hidden="">Apply selected changes</button><button type="button" id="oClose">Close</button></div>
+</dialog>
+<dialog id="adlg">
+  <form id="af" method="dialog">
+    <div class="dh" id="aTitle">Assign people</div>
+    <div class="db">
+      <p class="full otext" id="aInfo"></p>
+      <div class="full pchecks" id="aPers"></div>
+      <label>From<input id="aStart" type="date" required=""></label>
+      <label>To<input id="aEnd" type="date" required=""></label>
+      <p class="full otext">Each ticked person gets their own entry for these dates. Pull its ends afterwards if they only do part of it.</p>
+    </div>
+    <div class="df"><button type="button" id="aCancel">Cancel</button><button type="submit" class="primary" id="aSave">Assign</button></div>
+  </form>
+</dialog>
+<div class="hc" id="hc" hidden=""></div>
+<div class="ctx" id="ctx" role="menu" hidden=""></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button type="button" id="undo">Undo</button></div>
+
+
+<script>window.PLANUNG_OFFLINE={"snapshotAt":1796132555891,"data":{"entries":{"0tnn2sfpax47khipifho":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personIds":["bgdjgt2pz8b0vu331t58"],"projectId":"nanya-pbf3","start":"2026-12-14","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108999469,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"9aq33t03tzshha6et2wn":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personIds":["9hl5lgg3wnys6e4h50ze"],"projectId":"nanya-pbf3","start":"2026-12-14","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108228735,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"9jvumur2cx7yfp5ezeu6":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personId":"u2wyfda6p11la6jj5qhk","projectId":"nanya-pbf3","start":"2026-12-07","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108616166,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"pytnbkuaipv9gr5qc21w":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personIds":[],"projectId":"pti","start":"2026-12-07","tentative":false,"title":"PTI","updatedAt":1796108637846,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-avanstrate-tf5":{"end":"2026-12-04","exact":true,"kind":"project","notes":"","people":"","personIds":["nkz4a0uur9efc05v364f"],"projectId":"avanstrate-tf5","start":"2026-11-30","tentative":false,"title":"Avanstrate TF5 recalibration","updatedAt":1796108257746,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-cmmt-pva04":{"end":"2027-02-26","exact":false,"kind":"project","notes":"","personId":"","projectId":"cmmt-pva04","start":"2027-02-22","tentative":false,"title":"CMMT PVA04 relocation"},"tt-eternal":{"end":"2026-12-11","exact":false,"kind":"project","notes":"","personId":"","projectId":"eternal","start":"2026-12-07","tentative":false,"title":"Eternal"},"tt-neg-pac":{"end":"2027-01-29","exact":false,"kind":"project","notes":"","personId":"","projectId":"neg-pac","start":"2027-01-11","tentative":false,"title":"NEG PAC"},"tt-neg-pac-unpack":{"end":"2027-01-08","exact":true,"kind":"project","notes":"1/8 unpacking","personId":"","projectId":"neg-pac","start":"2027-01-08","tentative":false,"title":"NEG PAC unpacking"},"tt-pbf3-license":{"end":"2026-12-04","exact":false,"kind":"project","notes":"License expiry (red in the original timetable)","personId":"","projectId":"nanya-pbf3","start":"2026-11-30","tentative":false,"title":"PBF-3 license expiry"},"tt-pbf4-license":{"end":"2027-01-29","exact":false,"kind":"project","notes":"License expiry (red in the original timetable)","personId":"","projectId":"nanya-pbf4","start":"2027-01-25","tentative":false,"title":"PBF-4 license expiry"},"tt-pioneer":{"end":"2027-02-26","exact":false,"kind":"project","notes":"","personId":"","projectId":"pioneer-float-glass","start":"2027-02-15","tentative":false,"title":"Pioneer Float Glass"},"tt-pti":{"end":"2026-12-06","exact":true,"kind":"project","notes":"","people":"","personIds":["bgdjgt2pz8b0vu331t58"],"projectId":"pti","start":"2026-11-30","tentative":false,"title":"PTI","updatedAt":1796108655016,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-sama6":{"end":"2026-12-04","exact":true,"kind":"project","notes":"","people":"","personId":"9hl5lgg3wnys6e4h50ze","projectId":"sama6","start":"2026-11-30","tentative":false,"title":"SamA6","updatedAt":1796108106578,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-tc-ipc-service":{"end":"2026-12-18","exact":false,"kind":"project","notes":"","personId":"","projectId":"tc-ipc-service","start":"2026-12-14","tentative":false,"title":"TC IPC service"},"tt-tc304-ipc":{"end":"2027-03-05","exact":false,"kind":"project","notes":"","personId":"","projectId":"tc304-ipc","start":"2027-03-01","tentative":false,"title":"TC304 IPC"},"v66liu1fr3ul36u0qhlz":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-27","exact":true,"kind":"project","notes":"","personIds":[],"projectId":"nanya-pbf3","start":"2026-12-07","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108584178,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"ytxdsi5351kukwws2c4s":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","people":"","personId":"nkz4a0uur9efc05v364f","projectId":"nanya-pbf3","start":"2026-12-14","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796107886675,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"}},"projects":{"avanstrate-tf5":{"color":"#7b8ce0","comments":"KD-00054-Lua","name":"Avanstrate TF5 recalibration","num":"","order":3,"sys":"2558317"},"benq":{"color":"#e6194b","comments":"GU-25027","name":"BenQ","num":"","order":14,"sys":"G17250760"},"cmmt-pva04":{"color":"#9467bd","comments":"KD-00664-Bit","name":"CMMT PVA04 relocation","num":"","order":1,"sys":""},"csc":{"color":"#00a35a","comments":"PM & AIMI-D test","name":"CSC","num":"","order":13,"sys":"G14230049"},"eternal":{"color":"#b15928","comments":"","name":"Eternal","num":"","order":8,"sys":"C17260493"},"internal":{"color":"#55606b","comments":"","name":"Internal / office","num":"","order":90,"sys":""},"ipc-laser-gen2":{"color":"#4363d8","comments":"","name":"New IPC laser (Gen.2) test","num":"","order":6,"sys":""},"nanya-pbf3":{"color":"#8c564b","comments":"","name":"Nanya Gueishan PBF-3","num":"G17250775","order":11,"sys":"CP2507125"},"nanya-pbf4":{"color":"#e377c2","comments":"","name":"Nanya Gueishan PBF-4","num":"CP2408145","order":12,"sys":"G17250776"},"neg-pac":{"color":"#ff7f0e","comments":"KD-00327-Skh","name":"NEG PAC","num":"","order":2,"sys":"G15250063"},"pioneer-float-glass":{"color":"#1f77b4","comments":"","name":"Pioneer Float Glass","num":"GP2411349","order":9,"sys":"G18250102"},"pti":{"color":"#2ca02c","comments":"","name":"PTI","num":"CP2601003","order":5,"sys":"G15260067"},"sama6":{"color":"#6a3d9a","comments":"","name":"SamA6","num":"","order":4,"sys":"G14250080"},"tc-ipc-service":{"color":"#bcbd22","comments":"","name":"TC IPC service","num":"","order":10,"sys":""},"tc304-ipc":{"color":"#e6b800","comments":"KD-02245-Stm","name":"TC304 IPC","num":"GP2104174","order":0,"sys":"2558292"},"tc304-mrs":{"color":"#17becf","comments":"Marked ### in the original list","name":"TC304 MRS upgrade","num":"","order":7,"sys":""}},"persons":{"9hl5lgg3wnys6e4h50ze":{"name":"Hunter","order":3},"bgdjgt2pz8b0vu331t58":{"name":"Alan","order":0},"nkz4a0uur9efc05v364f":{"name":"Neo","order":1},"rjzx0n7cddqbx3d0vala":{"name":"Dennis","order":4},"u2wyfda6p11la6jj5qhk":{"name":"Christ","order":2}},"holidays":{"2026-01-01":{"name":"Founding Day"},"2026-02-16":{"name":"Lunar New Year's Eve"},"2026-02-17":{"name":"Lunar New Year"},"2026-02-18":{"name":"Lunar New Year"},"2026-02-19":{"name":"Lunar New Year"},"2026-02-20":{"name":"Lunar New Year"},"2026-02-27":{"name":"Peace Memorial Day (observed)"},"2026-04-03":{"name":"Children's Day"},"2026-04-06":{"name":"Tomb Sweeping Day (observed)"},"2026-05-01":{"name":"Labor Day"},"2026-06-19":{"name":"Dragon Boat Festival"},"2026-09-25":{"name":"Mid-Autumn Festival"},"2026-09-28":{"name":"Teachers' Day"},"2026-10-09":{"name":"National Day (observed)"},"2026-10-26":{"name":"Retrocession Day (observed)"},"2026-12-25":{"name":"Constitution Day"},"2027-01-01":{"name":"Founding Day"},"2027-02-04":{"name":"Lunar New Year"},"2027-02-05":{"name":"Lunar New Year's Eve"},"2027-02-08":{"name":"Lunar New Year"},"2027-02-09":{"name":"Lunar New Year (observed)"},"2027-02-10":{"name":"Lunar New Year (observed)"},"2027-03-01":{"name":"Peace Memorial Day (observed)"},"2027-04-05":{"name":"Tomb Sweeping Day"},"2027-04-06":{"name":"Children's Day (observed)"},"2027-04-30":{"name":"Labor Day (observed)"},"2027-06-09":{"name":"Dragon Boat Festival"},"2027-09-15":{"name":"Mid-Autumn Festival"},"2027-09-28":{"name":"Teachers' Day"},"2027-10-11":{"name":"National Day (observed)"},"2027-10-25":{"name":"Retrocession Day"},"2027-12-24":{"name":"Constitution Day (observed)"},"2027-12-31":{"name":"Founding Day 2028 (observed)"}}}};</script>
+<script id="appjs">
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY = 864e5;
+const dn = s => { const [y,m,d] = String(s).split('-').map(Number); return Math.round(Date.UTC(y,m-1,d)/DAY); };
+const ds = n => new Date(n*DAY).toISOString().slice(0,10);
+const dmy = n => { const d = new Date(n*DAY); return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'; };
+const isoWeek = n => { const d = new Date(n*DAY); const wd = (d.getUTCDay()+6)%7; const th = n - wd + 3; const y = new Date(th*DAY).getUTCFullYear(); const jan4 = dn(y+'-01-04'); const w1 = jan4 - ((new Date(jan4*DAY).getUTCDay()+6)%7); return {y, w: Math.floor((th - w1)/7)+1}; };
+const mondayOf = n => n - ((new Date(n*DAY).getUTCDay()+6)%7);
+const now = new Date(); const TODAY = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())/DAY);
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const LW = innerWidth < 600 ? 108 : 190;
+
+const S = { entries:{}, projects:{}, persons:{}, holidays:{}, q:'', W:98, showAll:false, hideEmpty:(() => { try { return localStorage.getItem('schedule-tw-hide-empty') === '1'; } catch { return false; } })(), canWrite:false, me:null };
+let db = null, user = null, downloads = null, first = true, jumped = false, editing = null, undoData = null;
+
+const lum = hex => { const h = hex.replace('#',''); const [r,g,b] = [0,2,4].map(i => parseInt(h.substr(i,2),16)/255).map(c => c <= .03928 ? c/12.92 : ((c+.055)/1.055)**2.4); return .2126*r+.7152*g+.0722*b; };
+const pids = e => (Array.isArray(e.personIds) ? e.personIds : e.personId ? [e.personId] : []).filter(id => S.persons[id]);
+const names = e => { const n = pids(e).map(id => S.persons[id].name); return n.length ? n.join(', ') : 'Project timeline'; };
+const inRow = (e, lid) => lid.startsWith('p:') ? e.projectId === lid.slice(2) && !pids(e).length : lid === '__none' ? !S.projects[e.projectId] && !pids(e).length : pids(e).includes(lid);
+const projOfRow = k => k.startsWith('p:') ? k.slice(2) : '';
+const person = id => S.persons[id]?.name || 'Not assigned';
+const pname = id => S.projects[id]?.name || (id === '__none' ? 'No project' : '');
+const colorOf = e => e.kind === 'holiday' ? null : (S.projects[e.projectId]?.color || '#8a7f72');
+const sortBy = (o, f) => Object.entries(o).sort((a,b) => (a[1][f] ?? 0) - (b[1][f] ?? 0));
+
+function range(){
+  let lo = mondayOf(TODAY), hi = dn('2027-12-31');
+  for (const e of Object.values(S.entries)) hi = Math.max(hi, dn(e.end)+21);
+  lo = mondayOf(lo); hi = mondayOf(hi)+6;
+  return {lo, hi};
+}
+const matches = e => { if (!S.q) return true; const p = S.projects[e.projectId] || {}; return (e.title+' '+(e.notes||'')+' '+names(e)+' '+(p.name||'')+' '+(p.num||'')+' '+(p.sys||'')).toLowerCase().includes(S.q); };
+
+function conflicts(){
+  // same person booked twice at the same time, from today until 8 weeks ahead
+  const out = new Map(), by = {};
+  for (const [id,e] of Object.entries(S.entries)) if (dn(e.end) >= TODAY && dn(e.start) <= TODAY + 56) for (const pid of pids(e)) (by[pid] ||= []).push([id,e]);
+  const add = (id, txt) => out.set(id, out.has(id) ? out.get(id) + ', ' + txt : txt);
+  for (const [pid, list] of Object.entries(by)) {
+    if (!S.persons[pid]) continue;
+    list.sort((a,b) => dn(a[1].start) - dn(b[1].start));
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const [ia, a] = list[i], [ib, b] = list[j];
+      if (dn(b.start) > dn(a.end)) break;
+      if (a.kind === 'holiday' && b.kind === 'holiday') continue;
+      const w = (x, y) => y.kind === 'holiday' ? `${person(pid)} is off then (${y.title})` : x.kind === 'holiday' ? `Planned during time off: ${y.title}` : `${person(pid)} is also on ${y.title}`;
+      add(ia, w(a, b)); add(ib, w(b, a));
+    }
+  }
+  // project timelines in the next 4 weeks that no person's entry of that project overlaps yet
+  for (const [id,e] of Object.entries(S.entries)) {
+    if (pids(e).length || e.kind === 'holiday' || !S.projects[e.projectId]) continue;
+    const s = dn(e.start), en = dn(e.end);
+    if (en < TODAY || s > TODAY + 27) continue;
+    const staffed = Object.values(S.entries).some(o => o !== e && o.projectId === e.projectId && pids(o).length && dn(o.start) <= en && dn(o.end) >= s);
+    if (!staffed) add(id, 'Nobody assigned yet');
+  }
+  return out;
+}
+
+let dragRender = false;
+function render(){
+  if ((drag && drag.ghost) || sizing) { dragRender = true; return; }
+  const {lo, hi} = range(), W = S.W, px = W/7, total = (hi-lo+1)*px;
+  const warn = conflicts();
+  const [va, vb] = visibleDays(lo, px);
+  const lanes = potRows(va, vb);
+  laneKey = projRows(va, vb).map(l => l[0]).join('|');
+  let scale = '';
+  for (let y = new Date(lo*DAY).getUTCFullYear(); y <= new Date(hi*DAY).getUTCFullYear(); y++) for (let m = 0; m < 12; m++) {
+    const a = Math.max(lo, Math.round(Date.UTC(y,m,1)/DAY)), b = Math.min(hi+1, Math.round(Date.UTC(y,m+1,1)/DAY));
+    if (b <= a) continue;
+    scale += `<div class="mo${m===0?' y':''}" style="left:${(a-lo)*px}px;width:${(b-a)*px}px">${(b-a)*px < 44 ? '' : MONTHS[m] + (m===0||a===lo?' '+y:'')}</div>`;
+  }
+  const tw = mondayOf(TODAY);
+  for (let d = lo; d <= hi; d += 7) { const {w} = isoWeek(d); scale += `<div class="wk${d===tw?' now':''}" style="left:${(d-lo)*px}px;width:${W}px">${W>=60?'KW ':''}${w}</div>`; }
+  let yl = '';
+  for (let y = new Date(lo*DAY).getUTCFullYear()+1; y <= new Date(hi*DAY).getUTCFullYear(); y++) yl += `<div class="yl" style="left:${(dn(y+'-01-01')-lo)*px}px"></div>`;
+  const tl = `<div class="tl" style="left:${(TODAY-lo+.5)*px}px"></div>`;
+  let ph = '';
+  for (const [d, h] of Object.entries(S.holidays)) {
+    const n = dn(d); if (n < lo || n > hi) continue;
+    const t = esc(dmy(n) + ' ' + (h.name || 'Public holiday'));
+    scale += `<div class="phm" style="left:${(n-lo)*px}px;width:${px}px" title="${t}"></div>`;
+    ph += `<div class="ph" style="left:${(n-lo)*px}px;width:${px}px" title="${t}"></div>`;
+  }
+  const grid = `repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px ${W}px)`;
+  const laneRow = ([lid, lane]) => {
+    const items = Object.entries(S.entries).filter(([,e]) => inRow(e, lid)).sort((a,b) => dn(a[1].start)-dn(b[1].start) || dn(b[1].end)-dn(a[1].end));
+    const ends = []; let bars = '';
+    for (const [id,e] of items) {
+      const s0 = dn(e.start), en = Math.max(s0, dn(e.end)); if (en < lo) continue; const s = Math.max(s0, lo);
+      let r = ends.findIndex(x => x < s); if (r < 0) { r = ends.length; ends.push(0); } ends[r] = en;
+      const c = colorOf(e), pot = false;
+      const bg = !c ? 'var(--hol)' : pot ? `color-mix(in srgb, ${c} 28%, var(--panel))` : c;
+      const fg = !c ? 'var(--holink)' : pot ? 'var(--ink)' : (lum(c) > .42 ? '#1c1c1c' : '#fff');
+      const bd = pot ? `;border-left:4px solid ${c}` : '';
+      const pn = e.kind === 'holiday' ? 'Holiday' : (S.projects[e.projectId]?.name || '');
+      const tip = `${e.title} — ${dmy(s0)}${en>s0?'–'+dmy(en):''} ${pn?'· '+pn:''}${warn.has(id)?' · '+warn.get(id):''}`;
+      bars += `<div class="bar${e.tentative?' tent':''}${matches(e)?'':' dim'}${warn.has(id)?' warn':''}" tabindex="0" role="button" data-id="${esc(id)}" aria-label="${esc(tip)}" style="left:${(s-lo)*px+1}px;width:${Math.max(px*(en-s+1)-2, 8)}px;top:${6+r*28}px;background:${bg};color:${fg}${bd}">${S.canWrite ? `${s0 >= lo ? '<span class="rh l" data-side="l"></span>' : ''}<span class="rh r" data-side="r"></span>` : ''}${esc(e.title)}</div>`;
+    }
+    const h = Math.max(1, ends.length)*28 + 8;
+    return `<div class="row"><div class="lname"${lid.startsWith('p:') ? ` data-hp="${esc(lid.slice(2))}"` : ''} style="width:${LW}px">${lid.startsWith('p:') ? `<i class="dot" style="background:${esc(lane.color)}"></i>` : ''}${esc(lane.name)}</div><div class="track${S.canWrite?'':' ro'}" data-lane="${esc(lid)}" style="width:${total}px;height:${Math.max(h, 44)}px;background:${grid}">${ph}${yl}${tl}${bars}</div></div>`;
+  };
+  const sec = (t, cls, key) => `<div class="row sec ${cls}"><div class="lname" style="width:${LW}px">${t}</div><div class="track ro" data-drop="${key}" style="width:${total}px;height:30px"></div></div>`;
+  let rows = sec('People', 'secplan', '') + (lanes.filter(l => S.persons[l[0]]).length ? lanes.filter(l => S.persons[l[0]]).map(laneRow).join('') : `<div class="row"><div class="lname none" style="width:${LW}px">No people yet — add them under “People &amp; projects”</div><div class="track ro" style="width:${total}px;height:44px;background:${grid}">${ph}${yl}${tl}</div></div>`);
+  const pr = projRows(va, vb);
+  rows += sec('Projects', 'secpot', '') + (pr.length ? pr.map(laneRow).join('') : `<div class="row"><div class="lname none" style="width:${LW}px">No project entries in this period</div><div class="track ro" style="width:${total}px;height:44px;background:${grid}">${ph}${yl}${tl}</div></div>`);
+  rows += `<div class="row spacer"><div class="lname" style="width:${LW}px"></div><div class="track ro" style="width:${total}px;height:44px;background:${grid}">${ph}${yl}${tl}</div></div>`;
+  const board = $('board'), keep = first ? null : [board.scrollLeft, board.scrollTop];
+  board.innerHTML = `<div class="grid" style="width:${LW+total}px"><div class="hd"><div class="corner" style="width:${LW}px">Person</div><div class="scale" style="width:${total}px">${scale}</div></div>${rows}</div>`;
+  board.dataset.lo = lo;
+  if (keep) { board.style.scrollBehavior = 'auto'; board.scrollLeft = keep[0]; board.scrollTop = keep[1]; board.style.scrollBehavior = ''; }
+  else first = false;
+  renderLegend(); renderLists(warn); renderYears(lo, hi);
+}
+
+let laneKey = '';
+function potRows(){
+  return sortBy(S.persons,'order');
+}
+function projRows(va, vb){
+  const vis = new Set(Object.values(S.entries).filter(e => dn(e.end) >= va && dn(e.start) <= vb && matches(e)).flatMap(e => S.projects[e.projectId] && inRow(e, 'p:' + e.projectId) ? ['p:' + e.projectId] : []));
+  const rows = sortBy(S.projects,'order').map(([id,p]) => ['p:' + id, p]).filter(([k]) => !S.hideEmpty || vis.has(k));
+  if (Object.values(S.entries).some(e => inRow(e, '__none'))) rows.push(['__none', {name: 'Not assigned'}]);
+  return rows;
+}
+function visibleDays(lo, px){
+  const b = $('board'); const x0 = b.scrollLeft, w = Math.max(200, b.clientWidth - LW);
+  return [lo + Math.floor(x0/px), lo + Math.ceil((x0 + w)/px)];
+}
+let sr = 0;
+$('board').addEventListener('scroll', () => {
+  hideHc();
+  if (!S.hideEmpty) return;
+  clearTimeout(sr);
+  sr = setTimeout(() => {
+    sr = 0;
+    const {lo} = range(), px = S.W/7, [va, vb] = visibleDays(lo, px);
+    const key = projRows(va, vb).map(l => l[0]).join('|');
+    if (key !== laneKey) render();
+  }, 180);
+}, {passive: true});
+function jump(d, smooth = true){
+  const b = $('board'), lo = Number(b.dataset.lo); if (!lo) return;
+  b.scrollTo({left: Math.max(0, (d - lo)*S.W/7), behavior: smooth ? 'smooth' : 'instant'});
+}
+function renderYears(lo, hi){
+  const a = new Date((lo+3)*DAY).getUTCFullYear(), b = new Date((hi-3)*DAY).getUTCFullYear(); let h = '';
+  for (let y = a; y <= b; y++) h += `<button type="button" data-y="${y}">${y}</button>`;
+  if ($('years').dataset.k !== a+'-'+b) { $('years').innerHTML = h; $('years').dataset.k = a+'-'+b; }
+}
+function renderLegend(){
+  const drag = S.canWrite ? ' data-drag' : '';
+  let h = S.canWrite ? '<span class="hint">Drag onto a person or the Projects section:</span>' : '';
+  h += `<span class="chip"${drag ? ' data-drag="__hol"' : ''} tabindex="0"><i style="background:var(--hol)"></i>Holiday / day off</span>`;
+  for (const [id,p] of sortBy(S.projects,'order'))
+    h += `<span class="chip"${drag ? ` data-drag="${esc(id)}"` : ''} data-hp="${esc(id)}" tabindex="0"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.num ? ' <small style="color:var(--mute)">' + esc(p.num) + '</small>' : ''}</span>`;
+  h += `<span class="chip info"><i style="background:repeating-linear-gradient(135deg,var(--phc) 0 3px,transparent 3px 6px);border:1px solid var(--line2)"></i>Public holiday (Taiwan)</span>`;
+  h += `<label><input type="checkbox" id="hideEmpty"${S.hideEmpty?' checked':''}> Hide projects without entries in view</label>`;
+  $('legend').innerHTML = h;
+}
+function itemHtml(id, e, extra){
+  const s = dn(e.start), en = dn(e.end), c = colorOf(e) || 'var(--hol)';
+  const pn = e.kind === 'holiday' ? 'Holiday / day off' : (S.projects[e.projectId]?.name || '');
+  return `<li data-id="${esc(id)}" tabindex="0"><span class="when">${dmy(s)}${en>s?'–'+dmy(en):''}<b>KW ${isoWeek(s).w}${e.tentative?' · tentative':''}</b></span><span class="what"><i style="background:${esc(c)}"></i><span>${esc(e.title)}<small>${esc(names(e))}${pn ? ' · ' + esc(pn) : ''}${extra?' · <span style="color:var(--today)">'+esc(extra)+'</span>':''}</small></span></span></li>`;
+}
+function renderLists(warn){
+  const up = Object.entries(S.entries).filter(([,e]) => dn(e.end) >= TODAY && dn(e.start) <= TODAY+27 && matches(e)).sort((a,b) => dn(a[1].start)-dn(b[1].start));
+  const phs = Object.entries(S.holidays).filter(([d]) => dn(d) >= TODAY && dn(d) <= TODAY+27).map(([d,h]) => [dn(d), `<li class="phl"><span class="when">${dmy(dn(d))}<b>KW ${isoWeek(dn(d)).w}</b></span><span class="what"><i class="phi"></i><span>${esc(h.name||'Public holiday')}<small>Public holiday (Taiwan)</small></span></span></li>`]);
+  const items = up.map(([id,e]) => [dn(e.start), itemHtml(id,e)]).concat(phs).sort((a,b) => a[0]-b[0]);
+  $('upcoming').innerHTML = items.length ? items.map(x => x[1]).join('') : '<li class="empty">Nothing planned in the next 4 weeks.</li>';
+  const ck = [...warn.keys()].map(id => [id, S.entries[id]]).filter(x => x[1]).sort((a,b) => dn(a[1].start)-dn(b[1].start));
+  $('checks').innerHTML = ck.length ? ck.map(([id,e]) => itemHtml(id,e,warn.get(id))).join('') : '<li class="empty">Nobody is double-booked in the next 8 weeks, and every project in the next 4 weeks has someone assigned.</li>';
+}
+
+/* ---------- entry dialog ---------- */
+function fillSelects(){
+  $('fProject').innerHTML = '<option value="">— none —</option>' + sortBy(S.projects,'order').map(([id,p]) => `<option value="${esc(id)}">${esc(p.name)}</option>`).join('');
+  $('fPers').innerHTML = '<option value="">— nobody: project timeline (Projects section) —</option>' + sortBy(S.persons,'order').map(([id,p]) => `<option value="${esc(id)}">${esc(p.name)}</option>`).join('');
+}
+async function openEntry(id, preset){
+  fillSelects(); editing = id;
+  const e = id ? S.entries[id] : Object.assign({title:'', projectId:'', personIds:[], start:ds(mondayOf(TODAY)), end:ds(mondayOf(TODAY)+4), kind:'project', tentative:false, notes:'', people:''}, preset||{});
+  $('dt').textContent = id ? (S.canWrite ? 'Edit entry' : 'Entry') : 'New entry';
+  $('fTitle').value = e.title; $('fProject').value = e.projectId || ''; $('fPers').value = pids(e)[0] || '';
+  $('fPers').closest('label').style.display = (!pids(e).length && !!S.projects[e.projectId] && e.kind !== 'holiday') ? 'none' : '';
+  $('fStart').value = e.start; $('fEnd').value = e.end; $('fTent').checked = !!e.tentative;
+  document.querySelector(`input[name=kind][value=${e.kind==='holiday'?'holiday':'project'}]`).checked = true;
+  $('fPeople').value = e.people || ''; $('fNotes').value = e.notes || '';
+  const meta = $('fMeta'); meta.className = 'meta'; meta.textContent = '';
+  if (id && e.src && !e.exact) { meta.className = 'meta note'; meta.textContent = `Imported from Excel (${e.src}) as the whole week. Adjust the dates if you know them; saving marks them as checked.`; }
+  else if (id && e.src) meta.textContent = `Imported from Excel (${e.src}).`;
+  if (id && e.updatedBy && user) {
+    const ps = await user.profiles([e.updatedBy]).catch(() => ({}));
+    const who = ps?.[e.updatedBy]?.name || 'Someone';
+    const when = e.updatedAt ? new Date(e.updatedAt).toLocaleString() : '';
+    meta.textContent = (meta.textContent ? meta.textContent+' ' : '') + `Last changed by ${who}${when?' on '+when:''}.`;
+  }
+  for (const el of $('ef').querySelectorAll('input,select,textarea')) el.disabled = !S.canWrite;
+  $('fDel').hidden = !id || !S.canWrite;
+  $('fAssign').hidden = !id || !S.canWrite || !!pids(e).length || e.kind === 'holiday' || !S.projects[e.projectId]; $('fSave').hidden = !S.canWrite;
+  $('dlg').showModal();
+}
+$('fStart').addEventListener('change', () => { if ($('fEnd').value < $('fStart').value) $('fEnd').value = $('fStart').value; });
+$('fCancel').addEventListener('click', () => $('dlg').close());
+$('ef').addEventListener('submit', async ev => {
+  ev.preventDefault(); if (!db || !S.canWrite) return;
+  const start = $('fStart').value, end = $('fEnd').value < start ? start : $('fEnd').value;
+  const old = editing ? S.entries[editing] : {};
+  const data = { ...old, title: $('fTitle').value.trim(), projectId: $('fProject').value, personIds: $('fPers').value ? [$('fPers').value] : [], start, end,
+    kind: document.querySelector('input[name=kind]:checked').value, tentative: $('fTent').checked,
+    people: $('fPeople').value.trim(), notes: $('fNotes').value.trim(), exact: true, updatedBy: S.me || '', updatedAt: Date.now() };
+  if (!data.title) return;
+  delete data.personId;
+  if (!editing) data.createdBy = S.me || '';
+  const ref = editing ? db.collection('entries').doc(editing) : db.collection('entries').doc();
+  $('dlg').close();
+  try { await ref.set(data); setStatus('Saved.'); } catch (e) { writeFailed(e); }
+});
+$('fDel').addEventListener('click', async () => {
+  if (!editing || !db) return;
+  const id = editing, old = S.entries[id]; $('dlg').close();
+  try { await db.collection('entries').doc(id).delete(); undoData = {id, data: old}; toast(`Deleted “${old.title}”.`); } catch (e) { writeFailed(e); }
+});
+$('undo').addEventListener('click', async () => {
+  if (!undoData) return; const u = undoData, {id, data} = u; undoData = null; $('toast').classList.remove('show');
+  if (u.multi) { try { for (const x of u.multi) await db.collection('entries').doc(x).delete(); } catch (e) { writeFailed(e); } return; }
+  try { if (data) await db.collection('entries').doc(id).set(data); else await db.collection('entries').doc(id).delete(); } catch (e) { writeFailed(e); }
+});
+let tt; function toast(m){ $('toastMsg').textContent = m; $('toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => { $('toast').classList.remove('show'); undoData = null; }, 8000); }
+function setStatus(m, warn){ $('status').textContent = m; $('status').className = 'status' + (warn ? ' warn' : ''); }
+function writeFailed(e){
+  if (e?.code === 'invalid_argument') { S.canWrite = false; render(); setStatus('You can view this plan but not change it. Ask the owner for Contributor or Editor access.', true); }
+  else setStatus('Could not save: ' + (e?.message || 'unknown error') + '. Please try again.', true);
+}
+
+/* ---------- board interactions ---------- */
+$('board').addEventListener('click', ev => {
+  if (Date.now() - sizedAt < 250) return;
+  const bar = ev.target.closest('.bar'); if (bar) { openEntry(bar.dataset.id); return; }
+  const tr = ev.target.closest('.track'); if (!tr || !tr.dataset.lane || !S.canWrite || drag) return;
+  const lo = Number($('board').dataset.lo), x = ev.clientX - tr.getBoundingClientRect().left;
+  const m = mondayOf(lo + Math.floor(x / (S.W/7)));
+  const k = tr.dataset.lane;
+  const pj = projOfRow(k);
+  openEntry(null, pj ? {personIds: [], projectId: pj, title: pname(pj), start: ds(m), end: ds(m+4)} : {personIds: S.persons[k] ? [k] : [], start: ds(m), end: ds(m+4)});
+});
+$('board').addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList.contains('bar')) { ev.preventDefault(); openEntry(ev.target.dataset.id); } });
+for (const l of ['upcoming','checks']) {
+  $(l).addEventListener('click', ev => { const li = ev.target.closest('li[data-id]'); if (li) { const e = S.entries[li.dataset.id]; jump(dn(e.start)-14); openEntry(li.dataset.id); } });
+  $(l).addEventListener('keydown', ev => { const li = ev.target.closest('li[data-id]'); if (li && ev.key === 'Enter') openEntry(li.dataset.id); });
+}
+$('legend').addEventListener('click', ev => {
+});
+$('legend').addEventListener('keydown', ev => {
+  const c = ev.target.closest('.chip[data-drag]');
+  if (c && ev.key === 'Enter' && S.canWrite) { const id = c.dataset.drag, m = mondayOf(TODAY); openEntry(null, id === '__hol' ? {kind:'holiday', title:'Urlaub', start:ds(m), end:ds(m+4)} : {projectId:id, title:pname(id), start:ds(m), end:ds(m+4)}); }
+});
+
+/* ---------- resize bars by pulling their ends ---------- */
+let sizing = null, sizedAt = 0;
+$('board').addEventListener('pointerdown', ev => {
+  const h = ev.target.closest('.rh'); if (!h || !S.canWrite || ev.button > 0) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const bar = h.closest('.bar'), id = bar.dataset.id, e = S.entries[id]; if (!e) return;
+  sizing = {id, side: h.dataset.side, x0: ev.clientX, s: dn(e.start), en: dn(e.end), ns: dn(e.start), ne: dn(e.end), pid: ev.pointerId, bars: [...document.querySelectorAll(`.bar[data-id="${CSS.escape(id)}"]`)], lefts: [], widths: []};
+  sizing.bars.forEach(b => { b.classList.add('sizing'); sizing.lefts.push(parseFloat(b.style.left)); sizing.widths.push(parseFloat(b.style.width)); });
+  document.body.classList.add('sizing'); hideHc();
+  try { h.setPointerCapture(ev.pointerId); } catch {}
+});
+document.addEventListener('pointermove', ev => {
+  if (!sizing || ev.pointerId !== sizing.pid) return;
+  const px = S.W/7, d = Math.round((ev.clientX - sizing.x0) / px);
+  if (sizing.side === 'l') { sizing.ns = Math.min(sizing.s + d, sizing.en); sizing.ne = sizing.en; }
+  else { sizing.ne = Math.max(sizing.en + d, sizing.s); sizing.ns = sizing.s; }
+  const dl = (sizing.ns - sizing.s) * px, dw = ((sizing.ne - sizing.ns) - (sizing.en - sizing.s)) * px;
+  sizing.bars.forEach((b, i) => { b.style.left = (sizing.lefts[i] + dl) + 'px'; b.style.width = Math.max(8, sizing.widths[i] + dw) + 'px'; });
+  hc.innerHTML = `<b>${esc(S.entries[sizing.id]?.title || '')}</b><dl><dt>From</dt><dd>${dmy(sizing.ns)} (KW ${isoWeek(sizing.ns).w})</dd><dt>To</dt><dd>${dmy(sizing.ne)} (KW ${isoWeek(sizing.ne).w})</dd><dt>Days</dt><dd>${sizing.ne - sizing.ns + 1}</dd></dl>`;
+  hc.style.setProperty('--hcc', 'var(--yel)'); hc.hidden = false; placeHc(ev);
+});
+async function endSize(ev, cancel){
+  if (!sizing || ev.pointerId !== sizing.pid) return;
+  const z = sizing; sizing = null; sizedAt = Date.now();
+  document.body.classList.remove('sizing'); hideHc();
+  const changed = !cancel && (z.ns !== z.s || z.ne !== z.en);
+  if (!changed || !db) { dragRender = false; render(); return; }
+  const old = S.entries[z.id];
+  try {
+    await db.collection('entries').doc(z.id).set({...old, start: ds(z.ns), end: ds(z.ne), exact: true, updatedBy: S.me || '', updatedAt: Date.now()});
+    undoData = {id: z.id, data: old};
+    toast(`${old.title}: now ${dmy(z.ns)}–${dmy(z.ne)}`);
+  } catch (e) { writeFailed(e); }
+  dragRender = false; render();
+}
+document.addEventListener('pointerup', ev => endSize(ev, false));
+document.addEventListener('pointercancel', ev => endSize(ev, true));
+
+$('legend').addEventListener('change', ev => {
+  if (ev.target.id !== 'hideEmpty') return;
+  S.hideEmpty = ev.target.checked;
+  try { localStorage.setItem('schedule-tw-hide-empty', S.hideEmpty ? '1' : '0'); } catch {}
+  render();
+});
+/* ---------- assign several people ---------- */
+let assignPid = '';
+function openAssign(pid, s, en){
+  if (!S.canWrite || !db) return;
+  assignPid = pid;
+  const p = S.projects[pid]; if (!p) return;
+  $('aTitle').textContent = 'Assign people · ' + p.name;
+  $('aStart').value = ds(s); $('aEnd').value = ds(en);
+  refreshAssign();
+  if ($('dlg').open) $('dlg').close();
+  $('adlg').showModal();
+}
+function refreshAssign(){
+  const s = dn($('aStart').value), en = dn($('aEnd').value);
+  const ps = sortBy(S.persons, 'order');
+  const on = new Set(Object.values(S.entries).filter(o => o.projectId === assignPid && dn(o.start) <= en && dn(o.end) >= s).flatMap(pids));
+  const keep = new Set([...$('aPers').querySelectorAll('input:checked:not(:disabled)')].map(c => c.value));
+  $('aPers').innerHTML = ps.length ? ps.map(([id, p]) => `<label><input type="checkbox" value="${esc(id)}"${on.has(id) ? ' checked disabled' : keep.has(id) ? ' checked' : ''}> ${esc(p.name)}${on.has(id) ? ' <small style="color:var(--mute)">(already on it)</small>' : ''}</label>`).join('') : '<span class="otext">No people yet. Add them under “People &amp; projects”.</span>';
+  $('aInfo').textContent = `${S.projects[assignPid]?.name || ''}: tick everyone who works on it between ${dmy(s)} and ${dmy(en)}`;
+}
+$('aStart').addEventListener('change', () => { if ($('aEnd').value < $('aStart').value) $('aEnd').value = $('aStart').value; refreshAssign(); });
+$('aEnd').addEventListener('change', refreshAssign);
+$('aCancel').addEventListener('click', () => $('adlg').close());
+$('af').addEventListener('submit', async ev => {
+  ev.preventDefault(); if (!db || !S.canWrite) return;
+  const picks = [...$('aPers').querySelectorAll('input:checked:not(:disabled)')].map(c => c.value);
+  const start = $('aStart').value, end = $('aEnd').value < start ? start : $('aEnd').value;
+  $('adlg').close();
+  if (!picks.length) return;
+  const name = pname(assignPid); let n = 0;
+  try {
+    const made = [];
+    for (const pid of picks) {
+      const ref = db.collection('entries').doc(); made.push(ref.id);
+      await ref.set({title: name, projectId: assignPid, personIds: [pid], start, end, kind: 'project', tentative: false, notes: '', exact: true, createdBy: S.me || '', updatedBy: S.me || '', updatedAt: Date.now()});
+      n++;
+    }
+    undoData = {multi: made};
+    toast(`Assigned ${picks.map(person).join(', ')} to ${name}, ${dmy(dn(start))}–${dmy(dn(end))}`);
+  } catch (e) { writeFailed(e); if (n) setStatus(`Assigned ${n} of ${picks.length} people, then saving failed.`, true); }
+});
+$('fAssign').addEventListener('click', () => {
+  const e = editing ? S.entries[editing] : null; if (!e) return;
+  openAssign(e.projectId, dn(e.start), dn(e.end));
+});
+
+/* ---------- right-click menu ---------- */
+const ctx = $('ctx');
+function closeCtx(){ ctx.hidden = true; ctx.innerHTML = ''; ctxActs = []; }
+let ctxActs = [];
+function openCtx(x, y, title, items){
+  hideHc(); ctxActs = [];
+  let h = title ? `<div class="ct">${esc(title)}</div>` : '';
+  for (const it of items) {
+    if (it === '-') { h += '<hr>'; continue; }
+    if (it.head) { h += `<div class="ch">${esc(it.head)}</div>`; continue; }
+    ctxActs.push(it.run);
+    h += `<button type="button" role="menuitem" data-a="${ctxActs.length - 1}"${it.danger ? ' class="danger"' : ''}>${it.color ? `<i style="background:${esc(it.color)}"></i>` : ''}${esc(it.label)}</button>`;
+  }
+  ctx.innerHTML = h; ctx.hidden = false;
+  const w = ctx.offsetWidth, hh = ctx.offsetHeight;
+  ctx.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+  ctx.style.top = Math.max(8, Math.min(y, innerHeight - hh - 8)) + 'px';
+  ctx.querySelector('button')?.focus();
+}
+ctx.addEventListener('click', ev => { const b = ev.target.closest('button[data-a]'); if (!b) return; const fn = ctxActs[Number(b.dataset.a)]; closeCtx(); fn?.(); });
+ctx.addEventListener('keydown', ev => {
+  const bs = [...ctx.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); bs[(i + 1) % bs.length]?.focus(); }
+  if (ev.key === 'ArrowUp') { ev.preventDefault(); bs[(i - 1 + bs.length) % bs.length]?.focus(); }
+});
+document.addEventListener('pointerdown', ev => { if (!ctx.hidden && !ctx.contains(ev.target)) closeCtx(); }, true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ctx.hidden) closeCtx(); });
+addEventListener('resize', closeCtx); $('board').addEventListener('scroll', closeCtx, {passive: true});
+async function saveEntry(id, data, msg){
+  const old = S.entries[id] || null;
+  try {
+    await db.collection('entries').doc(id).set({...data, updatedBy: S.me || '', updatedAt: Date.now()});
+    undoData = {id, data: old}; if (msg) toast(msg);
+  } catch (e) { writeFailed(e); }
+}
+async function newEntry(data, msg){
+  const ref = db.collection('entries').doc();
+  try {
+    await ref.set({tentative: false, notes: '', exact: true, ...data, createdBy: S.me || '', updatedBy: S.me || '', updatedAt: Date.now()});
+    undoData = {id: ref.id, data: null}; if (msg) toast(msg);
+  } catch (e) { writeFailed(e); }
+}
+function openProjectDetails(pid){
+  renderManage(); $('mdlg').showModal();
+  const el = $('mProj').querySelector(`input[data-p="${CSS.escape(pid)}"][data-k="num"]`);
+  if (el) { el.closest('.pcard').scrollIntoView({block: 'center'}); el.focus(); }
+}
+function entryMenu(id, x, y){
+  const e = S.entries[id]; if (!e) return;
+  const s = dn(e.start), en = dn(e.end), mine = pids(e), wr = S.canWrite && db;
+  const shift = (d, label) => ({label, run: () => saveEntry(id, {...e, start: ds(s + d), end: ds(en + d), exact: true}, `${e.title}: now ${dmy(s + d)}–${dmy(en + d)}`)});
+  const items = [{label: wr ? 'Edit…' : 'Open…', run: () => openEntry(id)}];
+  if (S.projects[e.projectId]) items.push({label: 'Project details…', run: () => openProjectDetails(e.projectId)});
+  if (wr) {
+    items.push('-', shift(-7, '← Move 1 week earlier'), shift(7, 'Move 1 week later →'),
+      {label: 'Copy one week later', run: () => { const {createdBy, updatedBy, updatedAt, ...c} = e; newEntry({...c, start: ds(s + 7), end: ds(en + 7)}, `Copied ${e.title} to ${dmy(s + 7)}–${dmy(en + 7)}`); }},
+      {label: e.tentative ? 'Mark as confirmed' : 'Mark as tentative', run: () => saveEntry(id, {...e, tentative: !e.tentative}, e.tentative ? `${e.title} is confirmed` : `${e.title} is tentative`)});
+    const ps = sortBy(S.persons, 'order');
+    if (ps.length) {
+      if (!mine.length) {
+        items.push('-', {label: 'Assign people…', run: () => openAssign(e.projectId, s, en)}, {head: 'Or add one person for these dates'});
+        for (const [pid, p] of ps) items.push({label: p.name, run: () => newEntry({title: e.title, projectId: e.projectId, personIds: [pid], start: e.start, end: e.end, kind: e.kind, tentative: !!e.tentative}, `${p.name} added to ${e.title}, ${dmy(s)}–${dmy(en)}`)});
+      } else {
+        items.push('-', {head: 'Move to another person'});
+        for (const [pid, p] of ps) if (!mine.includes(pid)) items.push({label: p.name, run: () => { const {personId, ...c} = e; saveEntry(id, {...c, personIds: [pid]}, `${e.title} moved to ${p.name}`); }});
+        items.push({label: 'Make it the project timeline (no person)', run: () => { const {personId, ...c} = e; saveEntry(id, {...c, personIds: []}, `${e.title} moved to the project row`); }});
+      }
+    }
+    items.push('-', {label: 'Delete', danger: true, run: async () => { try { await db.collection('entries').doc(id).delete(); undoData = {id, data: e}; toast(`Deleted “${e.title}”.`); } catch (er) { writeFailed(er); } }});
+  }
+  openCtx(x, y, `${e.title} · ${dmy(s)}${en > s ? '–' + dmy(en) : ''}`, items);
+}
+function trackMenu(tr, x, y){
+  const k = tr.dataset.lane, lo = Number($('board').dataset.lo);
+  const m = mondayOf(lo + Math.floor((x - tr.getBoundingClientRect().left) / (S.W/7)));
+  const kw = isoWeek(m).w, pj = projOfRow(k), per = S.persons[k];
+  if (!S.canWrite || !db) return;
+  const items = [{label: 'New entry here…', run: () => openEntry(null, pj ? {personIds: [], projectId: pj, title: pname(pj), start: ds(m), end: ds(m+4)} : {personIds: per ? [k] : [], start: ds(m), end: ds(m+4)})}];
+  if (pj) items.push({label: 'Assign people for this week…', run: () => openAssign(pj, m, m+4)});
+  if (pj) items.push({label: `Add ${pname(pj)} in KW ${kw}`, color: S.projects[pj]?.color, run: () => newEntry({title: pname(pj), projectId: pj, personIds: [], start: ds(m), end: ds(m+4), kind: 'project'}, `Added ${pname(pj)}, KW ${kw}`)});
+  if (per) {
+    items.push({label: `Holiday / day off in KW ${kw}`, color: 'var(--hol)', run: () => newEntry({title: 'Urlaub', projectId: '', personIds: [k], start: ds(m), end: ds(m+4), kind: 'holiday'}, `Holiday for ${per.name}, KW ${kw}`)});
+    const ps = sortBy(S.projects, 'order');
+    if (ps.length) { items.push('-', {head: `Add a project for ${per.name} in KW ${kw}`}); for (const [pid, p] of ps) items.push({label: p.name, color: p.color, run: () => newEntry({title: p.name, projectId: pid, personIds: [k], start: ds(m), end: ds(m+4), kind: 'project'}, `Added ${p.name} for ${per.name}, KW ${kw}`)}); }
+  }
+  openCtx(x, y, `${per ? per.name : pj ? pname(pj) : ''} · KW ${kw} (${dmy(m)}–${dmy(m+4)})`, items);
+}
+document.addEventListener('contextmenu', ev => {
+  if (drag || sizing) return;
+  const bar = ev.target.closest('#board .bar[data-id]');
+  const tr = !bar && ev.target.closest('#board .track[data-lane]');
+  const hp = !bar && !tr && ev.target.closest('[data-hp]');
+  const nm = !bar && !tr && !hp && ev.target.closest('#board .lname');
+  if (!bar && !tr && !hp && !nm) { closeCtx(); return; }
+  ev.preventDefault();
+  if (bar) return entryMenu(bar.dataset.id, ev.clientX, ev.clientY);
+  if (tr) return trackMenu(tr, ev.clientX, ev.clientY);
+  if (hp) { const pid = hp.dataset.hp, p = S.projects[pid]; return openCtx(ev.clientX, ev.clientY, p?.name || '', [{label: 'Project details…', run: () => openProjectDetails(pid)}]); }
+  openCtx(ev.clientX, ev.clientY, nm.textContent.trim(), [{label: 'People & projects…', run: () => { renderManage(); $('mdlg').showModal(); }}]);
+});
+
+/* ---------- drag & drop projects onto the calendar ---------- */
+let drag = null;
+function dropTarget(x, y){
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  const tr = el.closest('.track'); if (!tr) return null;
+  const key = tr.dataset.lane; if (!key || key === '__none') return null;
+  return {tr, key};
+}
+function clearDrop(){ document.querySelectorAll('.track.drop').forEach(t => t.classList.remove('drop')); document.querySelectorAll('.preview').forEach(p => p.remove()); }
+$('legend').addEventListener('pointerdown', ev => {
+  const c = ev.target.closest('.chip[data-drag]'); if (!c || !S.canWrite || ev.button > 0) return;
+  ev.preventDefault();
+  hideHc();
+  drag = {id: c.dataset.drag, x: ev.clientX, y: ev.clientY, chip: c, ghost: null, pid: ev.pointerId};
+  try { c.setPointerCapture(ev.pointerId); } catch {}
+});
+let edgeT = 0;
+document.addEventListener('pointermove', ev => {
+  if (!drag || ev.pointerId !== drag.pid) return;
+  if (!drag.ghost) {
+    if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 6) return;
+    drag.ghost = drag.chip.cloneNode(true); drag.ghost.classList.add('ghost'); drag.ghost.removeAttribute('data-drag');
+    document.body.appendChild(drag.ghost); document.body.classList.add('dragging');
+  }
+  drag.ghost.style.left = (ev.clientX + 10) + 'px'; drag.ghost.style.top = (ev.clientY + 10) + 'px';
+  drag.cx = ev.clientX; drag.cy = ev.clientY;
+  clearDrop();
+  const t = dropTarget(ev.clientX, ev.clientY);
+  if (t) {
+    t.tr.classList.add('drop');
+    const px = S.W/7, lo = Number($('board').dataset.lo), d = mondayOf(lo + Math.floor((ev.clientX - t.tr.getBoundingClientRect().left)/px));
+    const pv = document.createElement('div'); pv.className = 'preview'; pv.style.left = ((d-lo)*px+1) + 'px'; pv.style.width = (5*px-2) + 'px';
+    t.tr.appendChild(pv);
+  }
+  // auto-scroll near the board's left/right edge
+  const b = $('board').getBoundingClientRect();
+  cancelAnimationFrame(edgeT);
+  const edge = () => {
+    if (!drag || !drag.ghost) return;
+    const dx = drag.cx < b.left + LW + 40 && drag.cx > b.left + LW - 10 ? -18 : drag.cx > b.right - 50 && drag.cx < b.right + 10 ? 18 : 0;
+    if (dx && drag.cy > b.top && drag.cy < b.bottom) { $('board').scrollLeft += dx; edgeT = requestAnimationFrame(edge); }
+  };
+  edge();
+});
+async function endDrag(ev, cancel){
+  if (!drag || ev.pointerId !== drag.pid) return;
+  const d0 = drag; cancelAnimationFrame(edgeT);
+  const t = !cancel && d0.ghost ? dropTarget(ev.clientX, ev.clientY) : null;
+  clearDrop(); d0.ghost?.remove(); document.body.classList.remove('dragging');
+  setTimeout(() => { drag = null; if (dragRender) { dragRender = false; render(); } }, 0);
+  if (!t || !db) return;
+  const px = S.W/7, lo = Number($('board').dataset.lo);
+  const m = mondayOf(lo + Math.floor((ev.clientX - t.tr.getBoundingClientRect().left)/px));
+  const hol = d0.id === '__hol';
+  const toPerson = !!S.persons[t.key];
+  if (hol && !toPerson) { setStatus('Drop “Holiday / day off” onto a person’s row.', true); return; }
+  const data = {title: hol ? 'Urlaub' : pname(d0.id), projectId: hol ? '' : d0.id, personIds: toPerson ? [t.key] : [], start: ds(m), end: ds(m+4),
+    kind: hol ? 'holiday' : 'project', tentative: false, notes: '', exact: true, createdBy: S.me || '', updatedBy: S.me || '', updatedAt: Date.now()};
+  const ref = db.collection('entries').doc();
+  try {
+    await ref.set(data);
+    undoData = {id: ref.id, data: null};
+    toast(`Added ${data.title} ${toPerson ? 'for ' + person(t.key) : 'to its project row'}, KW ${isoWeek(m).w}. Click the bar to change the dates.`);
+  } catch (e) { writeFailed(e); }
+}
+document.addEventListener('pointerup', ev => endDrag(ev, false));
+document.addEventListener('pointercancel', ev => endDrag(ev, true));
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && drag?.ghost) { clearDrop(); drag.ghost.remove(); document.body.classList.remove('dragging'); drag = null; if (dragRender) { dragRender = false; render(); } } });
+$('years').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) jump(dn(b.dataset.y+'-01-01') - 3); });
+$('today').addEventListener('click', () => jump(TODAY - 3));
+let qt; $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { S.q = $('q').value.trim().toLowerCase(); render(); }, 150); });
+$('zoom').addEventListener('change', () => {
+  const b = $('board'), lo = Number(b.dataset.lo), mid = lo + (b.scrollLeft + b.clientWidth/2 - LW)/(S.W/7);
+  S.W = Number($('zoom').value); render(); b.style.scrollBehavior='auto'; b.scrollLeft = (mid-lo)*S.W/7 - b.clientWidth/2 + LW; b.style.scrollBehavior='';
+});
+$('add').addEventListener('click', () => S.canWrite ? openEntry(null) : setStatus('You can view this plan but not change it.', true));
+
+/* ---------- people & projects ---------- */
+function renderManage(){
+  const pc = {}, rc = {};
+  for (const e of Object.values(S.entries)) { pc[e.projectId] = (pc[e.projectId]||0)+1; for (const pid of pids(e)) rc[pid] = (rc[pid]||0)+1; }
+  const dis = S.canWrite ? '' : ' disabled';
+  const pr = sortBy(S.persons,'order');
+  $('mPers').innerHTML = pr.length ? pr.map(([id,p],i) => `<div class="mrow"><input type="text" data-r="${esc(id)}" value="${esc(p.name)}" aria-label="Name"${dis}><small>${rc[id]||0} ${rc[id]===1?'entry':'entries'}</small><button type="button" data-upr="${esc(id)}" aria-label="Move up"${i&&S.canWrite?'':' disabled'}>↑</button>${rc[id]||!S.canWrite?'':`<button type="button" data-delr="${esc(id)}">Remove</button>`}</div>`).join('') : '<p class="otext">No people yet. Add the first one below.</p>';
+  const ps = sortBy(S.projects,'order');
+  $('mProj').innerHTML = ps.map(([id,p],i) => `<div class="pcard"><div class="mrow"><input type="color" data-p="${esc(id)}" data-k="color" value="${esc(p.color)}" aria-label="Colour"${dis}><input type="text" data-p="${esc(id)}" data-k="name" value="${esc(p.name)}" aria-label="Project name"${dis}><small>${pc[id]||0} ${pc[id]===1?'entry':'entries'}</small><button type="button" data-up="${esc(id)}" aria-label="Move up"${i&&S.canWrite?'':' disabled'}>↑</button>${pc[id]||!S.canWrite?'':`<button type="button" data-delp="${esc(id)}">Remove</button>`}</div>
+    <div class="mrow"><input type="text" class="sm" data-p="${esc(id)}" data-k="num" value="${esc(p.num||'')}" placeholder="Project no." aria-label="Project number"${dis}><input type="text" class="sm" data-p="${esc(id)}" data-k="sys" value="${esc(p.sys||'')}" placeholder="System no." aria-label="System number"${dis}></div>
+    <textarea data-p="${esc(id)}" data-k="comments" placeholder="Comments" aria-label="Comments" maxlength="2000"${dis}>${esc(p.comments||'')}</textarea></div>`).join('');
+}
+$('manage').addEventListener('click', () => { renderManage(); $('mdlg').showModal(); });
+$('mClose').addEventListener('click', () => $('mdlg').close());
+$('mdlg').addEventListener('change', async ev => {
+  const t = ev.target; if (!db || !S.canWrite) return;
+  try {
+    if (t.dataset.p) {
+      const k = t.dataset.k, v = t.value.trim();
+      if ((k === 'name' || k === 'color') && !v) return;
+      await db.collection('projects').doc(t.dataset.p).set({...S.projects[t.dataset.p], [k]: v});
+    }
+    if (t.dataset.r) { const v = t.value.trim(); if (!v) return; await db.collection('persons').doc(t.dataset.r).set({...S.persons[t.dataset.r], name: v}); }
+  } catch (e) { writeFailed(e); }
+});
+async function moveUp(col, id){
+  const xs = sortBy(S[col],'order'), i = xs.findIndex(x => x[0] === id); if (i < 1) return;
+  const [a, b] = [xs[i-1], xs[i]], oa = a[1].order ?? i-1, ob = (b[1].order ?? i) === oa ? oa+1 : (b[1].order ?? i);
+  await db.collection(col).doc(b[0]).set({...b[1], order: oa});
+  await db.collection(col).doc(a[0]).set({...a[1], order: ob});
+}
+$('mdlg').addEventListener('click', async ev => {
+  const t = ev.target; if (!db || !S.canWrite) return;
+  try {
+    if (t.dataset.delp) await db.collection('projects').doc(t.dataset.delp).delete();
+    else if (t.dataset.delr) await db.collection('persons').doc(t.dataset.delr).delete();
+    else if (t.dataset.up) await moveUp('projects', t.dataset.up);
+    else if (t.dataset.upr) await moveUp('persons', t.dataset.upr);
+    else if (t.id === 'addProj') {
+      const n = $('newProj').value.trim(); if (!n) return;
+      const pal = ['#e6194b','#1f77b4','#2ca02c','#ff7f0e','#9467bd','#00a3a3','#d62f8a','#8c564b','#bcbd22','#005f73','#f2b705','#6a3d9a'];
+      const maxo = Math.max(0, ...Object.values(S.projects).filter(p => p.order < 90).map(p => p.order));
+      await db.collection('projects').add({name: n, color: pal[Object.keys(S.projects).length % pal.length], order: maxo+1, num: '', sys: '', comments: ''});
+      $('newProj').value = '';
+    } else if (t.id === 'addPers') {
+      const n = $('newPers').value.trim(); if (!n) return;
+      await db.collection('persons').add({name: n, order: Math.max(-1, ...Object.values(S.persons).map(p => p.order ?? 0)) + 1});
+      $('newPers').value = '';
+    }
+  } catch (e) { writeFailed(e); }
+});
+for (const [inp, btn] of [['newPers','addPers'], ['newProj','addProj']]) $(inp).addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $(btn).click(); } });
+
+/* ---------- hover card ---------- */
+const hc = $('hc');
+function hideHc(){ hc.hidden = true; }
+function hcHtml(pid, e){
+  const p = S.projects[pid];
+  let h = '';
+  if (e) {
+    h += `<b>${esc(e.title)}</b><dl><dt>People</dt><dd>${esc(names(e))}</dd><dt>When</dt><dd>${dmy(dn(e.start))}${e.end !== e.start ? '–' + dmy(dn(e.end)) : ''} · KW ${isoWeek(dn(e.start)).w}${e.tentative ? ' · tentative' : ''}</dd>${e.notes ? `<dt>Notes</dt><dd>${esc(e.notes)}</dd>` : ''}</dl>`;
+    if (e.kind === 'holiday') return h + `<dl><dt>Type</dt><dd>Holiday / day off</dd></dl>`;
+    if (p) h += '<hr>';
+  }
+  if (p) {
+    h += `${e ? `<dl><dt>Project</dt><dd><strong>${esc(p.name)}</strong></dd></dl>` : `<b>${esc(p.name)}</b>`}<dl><dt>Project no.</dt><dd>${esc(p.num || '—')}</dd><dt>System no.</dt><dd>${esc(p.sys || '—')}</dd><dt>Comments</dt><dd>${esc(p.comments || '—')}</dd></dl>`;
+  }
+  return h;
+}
+let hcEl = null;
+document.addEventListener('pointerover', ev => {
+  if (drag?.ghost || sizing || ev.pointerType === 'touch') return;
+  const el = ev.target.closest('.bar[data-id], [data-hp]');
+  if (el === hcEl) return; hcEl = el;
+  if (!el) { hideHc(); return; }
+  const e = el.dataset.id ? S.entries[el.dataset.id] : null, pid = e ? e.projectId : el.dataset.hp;
+  const html = hcHtml(pid, e); if (!html) { hideHc(); return; }
+  hc.innerHTML = html; hc.style.setProperty('--hcc', e?.kind === 'holiday' ? 'var(--hol)' : (S.projects[pid]?.color || 'var(--yel)'));
+  hc.hidden = false; placeHc(ev);
+});
+document.addEventListener('pointermove', ev => { if (!hc.hidden) placeHc(ev); }, {passive: true});
+function placeHc(ev){
+  const w = hc.offsetWidth, h = hc.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 16;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 12;
+  hc.style.left = Math.max(8, x) + 'px'; hc.style.top = Math.max(8, y) + 'px';
+}
+
+/* ---------- offline ---------- */
+const OFF = window.PLANUNG_OFFLINE || null;
+const BODY0 = (() => { const b = document.body.cloneNode(true); b.querySelectorAll('script').forEach(x => x.remove()); return b.innerHTML; })();
+const COLS = ['entries','projects','persons','holidays'];
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, k2) => (o[k2] = x[k2], o), {}) : x);
+const fmtTime = t => new Date(t).toLocaleString([], {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+const LSKEY = OFF ? 'schedule-tw-offline-' + OFF.snapshotAt : '';
+let offChanges = {};
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+function makeLocalDb(){
+  const state = {}, subs = {};
+  for (const c of COLS) state[c] = JSON.parse(JSON.stringify(OFF.data[c] || {}));
+  offChanges = lsGet(LSKEY) || {};
+  for (const ch of Object.values(offChanges)) { if (ch.op === 'delete') delete state[ch.col][ch.id]; else state[ch.col][ch.id] = ch.data; }
+  const emit = c => (subs[c] || []).forEach(cb => cb({docs: Object.entries(state[c]).map(([id, d]) => ({id, exists: true, data: () => d})), metadata: {fromCache: false}}));
+  const record = (c, id, op, data) => {
+    const key = c + '/' + id, base = OFF.data[c]?.[id] ?? null;
+    if ((op === 'delete' && base === null) || (op === 'set' && base && stable(base) === stable(data))) delete offChanges[key];
+    else offChanges[key] = {col: c, id, op, data: op === 'set' ? data : null, base, at: Date.now()};
+    if (!lsSet(LSKEY, offChanges)) setStatus('This browser could not store the change. Export your changes now so nothing is lost.', true);
+    offStatus();
+  };
+  const ref = (c, id) => ({
+    id,
+    set: async d => { state[c][id] = JSON.parse(JSON.stringify(d)); record(c, id, 'set', state[c][id]); emit(c); },
+    delete: async () => { delete state[c][id]; record(c, id, 'delete'); emit(c); }
+  });
+  return { collection: c => ({
+    doc: id => ref(c, id || 'off-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
+    add: async d => { const r = ref(c, 'off-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); await r.set(d); return r; },
+    onSnapshot: cb => { (subs[c] ||= []).push(cb); setTimeout(() => emit(c), 0); return () => {}; }
+  }) };
+}
+function offStatus(){
+  if (!OFF) return;
+  const n = Object.keys(offChanges).length;
+  $('offbar').textContent = `Offline copy from ${fmtTime(OFF.snapshotAt)} · ${n ? n + (n === 1 ? ' change' : ' changes') + ' not synced yet — export them via “Export”' : 'no changes yet'}`;
+}
+function saveLocalFile(name, text, type){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function changeLabel(ch, cur){
+  const d = ch.data || ch.base || cur || {};
+  const what = ch.col === 'entries' ? `${d.title || '(untitled)'} · ${names(d)} · ${d.start ? dmy(dn(d.start)) : ''}${d.end && d.end !== d.start ? '–' + dmy(dn(d.end)) : ''}` : `${ch.col === 'projects' ? 'Project' : ch.col === 'persons' ? 'Person' : 'Holiday'}: ${d.name || ch.id}`;
+  const verb = ch.op === 'delete' ? 'Delete' : ch.base ? 'Change' : 'New';
+  return {verb, what};
+}
+$('offline').addEventListener('click', () => {
+  $('oOnline').hidden = !!OFF; $('oOffline').hidden = !OFF; $('oApply').hidden = true; $('oPreview').innerHTML = '';
+  $('oTitle').textContent = OFF ? 'Offline copy' : 'Export';
+  if (OFF) {
+    const n = Object.keys(offChanges).length;
+    $('oInfo').textContent = `This copy holds the plan as of ${fmtTime(OFF.snapshotAt)}. ${n ? n + (n === 1 ? ' change is' : ' changes are') + ' waiting to be synced.' : 'You have not changed anything yet.'}`;
+    $('oExport').disabled = !n; $('oDiscard').textContent = 'Discard my offline changes'; $('oDiscard').dataset.sure = '';
+    const old = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('schedule-tw-offline-') && k !== LSKEY && Object.keys(lsGet(k) || {}).length) old.push(k); } } catch {}
+    $('oOld').innerHTML = old.length ? `<p class="otext" style="color:var(--today)">This browser also holds unsynced changes from an older offline copy. <button type="button" id="oOldExport">Export those too</button></p>` : '';
+  }
+  $('odlg').showModal();
+});
+$('oClose').addEventListener('click', () => $('odlg').close());
+$('odlg').addEventListener('click', ev => {
+  if (ev.target.id !== 'oOldExport') return;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('schedule-tw-offline-') && k !== LSKEY) { const c = lsGet(k); if (c && Object.keys(c).length) saveLocalFile(`Schedule_Taiwan_changes_older_${k.slice(20)}.json`, JSON.stringify({format: 'schedule-tw-changes', snapshotAt: Number(k.slice(20)), exportedAt: Date.now(), changes: Object.values(c)}, null, 1), 'application/json'); } } } catch {}
+});
+$('oExport').addEventListener('click', () => {
+  const body = {format: 'schedule-tw-changes', snapshotAt: OFF.snapshotAt, exportedAt: Date.now(), changes: Object.values(offChanges)};
+  saveLocalFile(`Schedule_Taiwan_changes_${ds(TODAY)}.json`, JSON.stringify(body, null, 1), 'application/json');
+});
+$('oDiscard').addEventListener('click', () => {
+  const b = $('oDiscard');
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Click again to discard ' + Object.keys(offChanges).length + ' change(s) for good'; return; }
+  try { localStorage.removeItem(LSKEY); } catch {}
+  location.reload();
+});
+$('oDownload').addEventListener('click', async () => {
+  if (!downloads) { setStatus('Downloads are not available in this view.', true); return; }
+  const data = {}; for (const c of COLS) data[c] = S[c];
+  const payload = JSON.stringify({snapshotAt: Date.now(), data}).replace(/</g, '\\u003c');
+  const css = $('appcss').textContent, js = $('appjs').textContent;
+  const html = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Schedule Taiwan (offline)</title>\n<style id="appcss">${css}</style>\n</head>\n<body>\n<div class="offbar" id="offbar"></div>\n${BODY0}\n<script>window.PLANUNG_OFFLINE=${payload};<\/script>\n<script id="appjs">${js}<\/script>\n</body>\n</html>\n`;
+  try { await downloads.save({filename: `Schedule_Taiwan_offline_${ds(TODAY)}.html`, data: html}); setStatus('Offline copy saved. Open it in Chrome or Edge.'); }
+  catch (e) { if (e?.code !== 'declined') setStatus('Could not save the offline copy: ' + (e?.message || e?.code), true); }
+});
+let pending = [];
+$('oFile').addEventListener('change', async ev => {
+  const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return;
+  let body; try { body = JSON.parse(await f.text()); } catch { $('oPreview').innerHTML = '<p class="otext" style="color:var(--today)">That file is not a changes file from the offline copy.</p>'; return; }
+  if (body?.format !== 'schedule-tw-changes' || !Array.isArray(body.changes)) { $('oPreview').innerHTML = '<p class="otext" style="color:var(--today)">That file is not a changes file from the offline copy.</p>'; return; }
+  pending = body.changes.filter(ch => ['entries','projects','persons','holidays'].includes(ch.col) && typeof ch.id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,200}$/.test(ch.id) && (ch.op === 'delete' || (ch.op === 'set' && ch.data && typeof ch.data === 'object')));
+  let h = `<p class="otext">From an offline copy of ${fmtTime(body.snapshotAt)}, exported ${fmtTime(body.exportedAt)}. Conflicts (also changed online since then) are unticked: tick them to overwrite the online version.</p>`;
+  pending.forEach((ch, i) => {
+    const cur = S[ch.col]?.[ch.id] ?? null;
+    const strip = o => { if (!o) return null; const {updatedBy, updatedAt, ...r} = o; return stable(r); };
+    const same = ch.op === 'delete' ? cur === null : cur && strip(cur) === strip(ch.data);
+    const conflict = !same && strip(cur) !== strip(ch.base ?? null);
+    ch._state = same ? 'done' : conflict ? 'conflict' : 'ok';
+    const {verb, what} = changeLabel(ch, cur);
+    h += `<label class="chg"><input type="checkbox" data-i="${i}"${ch._state === 'ok' ? ' checked' : ''}${same ? ' disabled' : ''}><span><b>${esc(verb)}</b> ${esc(what)}${same ? '<small>Already online — nothing to do</small>' : conflict ? `<small class="cf">Conflict: ${cur ? 'changed online' : 'deleted online'} since your offline copy${cur && ch.col === 'entries' ? ' (online now: ' + esc(cur.title) + ', ' + dmy(dn(cur.start)) + '–' + dmy(dn(cur.end)) + ')' : ''}</small>` : ''}</span></label>`;
+  });
+  if (!pending.length) h += '<p class="otext">The file holds no changes.</p>';
+  $('oPreview').innerHTML = h;
+  $('oApply').hidden = !pending.some(c => c._state !== 'done') || !S.canWrite;
+  if (!S.canWrite) $('oPreview').insertAdjacentHTML('beforeend', '<p class="otext" style="color:var(--today)">You can view this plan but not change it, so the changes can’t be applied.</p>');
+});
+$('oApply').addEventListener('click', async () => {
+  if (!db || !S.canWrite) return;
+  const picks = [...$('oPreview').querySelectorAll('input[data-i]:checked:not(:disabled)')].map(x => pending[Number(x.dataset.i)]);
+  if (!picks.length) { $('odlg').close(); return; }
+  $('oApply').disabled = true; let ok = 0;
+  try {
+    for (const ch of picks) {
+      const ref = db.collection(ch.col).doc(ch.id);
+      if (ch.op === 'delete') await ref.delete();
+      else await ref.set(ch.col === 'entries' ? {...ch.data, updatedBy: S.me || '', updatedAt: Date.now()} : ch.data);
+      ok++;
+    }
+    setStatus(`Applied ${ok} offline ${ok === 1 ? 'change' : 'changes'}.`);
+  } catch (e) { writeFailed(e); setStatus(`Applied ${ok} of ${picks.length} changes, then saving failed: ${e?.message || e?.code}`, true); }
+  $('oApply').disabled = false; $('odlg').close(); pending = [];
+});
+
+/* ---------- data ---------- */
+render();
+(async () => {
+  if (OFF) {
+    db = makeLocalDb(); S.canWrite = true;
+    offStatus();
+    for (const col of COLS) db.collection(col).onSnapshot(snap => { const o = {}; for (const d of snap.docs) o[d.id] = d.data(); S[col] = o; render(); if ($('mdlg').open) renderManage(); });
+    setStatus('Working offline. Changes stay in this browser until you export them.');
+    return;
+  }
+  const timer = setTimeout(() => setStatus('The plan can’t be reached yet. Check your connection; it will load by itself.', true), 10000);
+  [db, user, downloads] = await Promise.all([claude.use('db'), claude.use('user'), claude.use('downloads')]);
+  if (!db) { clearTimeout(timer); setStatus('Sign in to claude.ai to see the shared plan.', true); return; }
+  S.me = user ? await user.id().catch(() => null) : null;
+  const cw = user ? await user.can('data.write').catch(() => null) : null;
+  S.canWrite = cw !== false;
+  let loaded = {entries:false, projects:false, persons:false, holidays:false}, rt;
+  const sched = () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { render(); if ($('mdlg').open) renderManage(); }); };
+  for (const col of COLS) {
+    db.collection(col).onSnapshot(snap => {
+      const o = {}; for (const d of snap.docs) if (d.exists) o[d.id] = d.data();
+      S[col] = o;
+      if (!snap.metadata.fromCache) loaded[col] = true;
+      if (loaded.entries && loaded.projects && loaded.persons && loaded.holidays) {
+        clearTimeout(timer);
+        const n = Object.keys(S.entries).length;
+        setStatus(!Object.keys(S.persons).length ? 'Start by adding people under “People & projects”.' : n ? `${n} entries · ${S.canWrite ? 'drag a project onto a person, or click an empty spot to add; hover a bar or project for details' : 'view only'}` : 'No entries yet. Drag a project onto a person to start.');
+      }
+      sched();
+    }, e => { clearTimeout(timer); setStatus(e?.code === 'revoked' ? 'Access to this plan has ended.' : 'The plan could not be loaded.', true); });
+  }
+})();
+}
+</script>
+</body>
+</html>
