@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Schedule Taiwan (offline)</title>
+<title>Schedule Taiwan · Cloud</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
 <style id="appcss">
 /* VOICE: a working planner, calm and exact, like the wall plan in a service office.
    IDEA: the paper week-planner on the wall: lanes of people and customers, KW columns, coloured magnet strips.
@@ -146,9 +148,29 @@ dialog::backdrop{background:rgba(20,20,20,.45)}
 .toast.show{display:flex}.toast button{background:var(--yel);color:#1c1c1c;border:0;min-height:34px}
 @media(max-width:600px){.tools{margin-left:0}.tools input{width:100%;flex:1 1 100%}.board{max-height:70vh}.db{grid-template-columns:1fr}.list li{grid-template-columns:96px minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.board{scroll-behavior:smooth}}
+
+/* Cloud authentication gate */
+#authGate{position:fixed;inset:0;z-index:9999;background:#f4f4f2;color:#1c1c1c;display:grid;place-items:center;padding:20px;font-family:Arial,sans-serif}
+#authGate[hidden]{display:none}
+.authbox{width:min(420px,100%);background:#fff;border:1px solid #ddd;border-top:6px solid #ffd200;border-radius:10px;padding:26px;box-shadow:0 16px 50px #0002}
+.authbox h2{margin:0 0 8px;font-size:24px}.authbox p{color:#666;font-size:14px;line-height:1.5}
+.authbox label{display:grid;gap:6px;margin:14px 0;font-size:13px;color:#555}
+.authbox input{width:100%;height:44px;border:1px solid #bbb;border-radius:6px;padding:0 10px;font-size:16px;color:#111;background:#fff}
+.authbox button{width:100%;margin-top:8px}.autherr{color:#b00020!important;min-height:20px;overflow-wrap:anywhere}
+#signout{background:#5a5a5a;color:#fff;border-color:#777}
 </style>
 </head>
 <body>
+<div id="authGate">
+  <form class="authbox" id="loginForm">
+    <h2>Schedule Taiwan</h2>
+    <p>Sign in to access the shared team schedule. Accounts are managed by the system administrator.</p>
+    <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+    <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+    <button class="primary" id="loginButton" type="submit">Sign in</button>
+    <p class="autherr" id="authError" role="alert"></p>
+  </form>
+</div>
 <div class="offbar" id="offbar"></div>
 
 <header class="top">
@@ -161,6 +183,7 @@ dialog::backdrop{background:rgba(20,20,20,.45)}
     <button id="add" class="primary" type="button">+ New entry</button>
     <button id="manage" type="button">People &amp; projects</button>
     <button id="offline" type="button">Export</button>
+    <button id="signout" type="button">Sign out</button>
   </div>
 </header>
 <div id="status" class="status">Loading the schedule…</div>
@@ -248,7 +271,7 @@ dialog::backdrop{background:rgba(20,20,20,.45)}
 <div class="toast" id="toast"><span id="toastMsg"></span><button type="button" id="undo">Undo</button></div>
 
 
-<script>window.PLANUNG_OFFLINE={"snapshotAt":1796132555891,"data":{"entries":{"0tnn2sfpax47khipifho":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personIds":["bgdjgt2pz8b0vu331t58"],"projectId":"nanya-pbf3","start":"2026-12-14","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108999469,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"9aq33t03tzshha6et2wn":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personIds":["9hl5lgg3wnys6e4h50ze"],"projectId":"nanya-pbf3","start":"2026-12-14","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108228735,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"9jvumur2cx7yfp5ezeu6":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personId":"u2wyfda6p11la6jj5qhk","projectId":"nanya-pbf3","start":"2026-12-07","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108616166,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"pytnbkuaipv9gr5qc21w":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","personIds":[],"projectId":"pti","start":"2026-12-07","tentative":false,"title":"PTI","updatedAt":1796108637846,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-avanstrate-tf5":{"end":"2026-12-04","exact":true,"kind":"project","notes":"","people":"","personIds":["nkz4a0uur9efc05v364f"],"projectId":"avanstrate-tf5","start":"2026-11-30","tentative":false,"title":"Avanstrate TF5 recalibration","updatedAt":1796108257746,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-cmmt-pva04":{"end":"2027-02-26","exact":false,"kind":"project","notes":"","personId":"","projectId":"cmmt-pva04","start":"2027-02-22","tentative":false,"title":"CMMT PVA04 relocation"},"tt-eternal":{"end":"2026-12-11","exact":false,"kind":"project","notes":"","personId":"","projectId":"eternal","start":"2026-12-07","tentative":false,"title":"Eternal"},"tt-neg-pac":{"end":"2027-01-29","exact":false,"kind":"project","notes":"","personId":"","projectId":"neg-pac","start":"2027-01-11","tentative":false,"title":"NEG PAC"},"tt-neg-pac-unpack":{"end":"2027-01-08","exact":true,"kind":"project","notes":"1/8 unpacking","personId":"","projectId":"neg-pac","start":"2027-01-08","tentative":false,"title":"NEG PAC unpacking"},"tt-pbf3-license":{"end":"2026-12-04","exact":false,"kind":"project","notes":"License expiry (red in the original timetable)","personId":"","projectId":"nanya-pbf3","start":"2026-11-30","tentative":false,"title":"PBF-3 license expiry"},"tt-pbf4-license":{"end":"2027-01-29","exact":false,"kind":"project","notes":"License expiry (red in the original timetable)","personId":"","projectId":"nanya-pbf4","start":"2027-01-25","tentative":false,"title":"PBF-4 license expiry"},"tt-pioneer":{"end":"2027-02-26","exact":false,"kind":"project","notes":"","personId":"","projectId":"pioneer-float-glass","start":"2027-02-15","tentative":false,"title":"Pioneer Float Glass"},"tt-pti":{"end":"2026-12-06","exact":true,"kind":"project","notes":"","people":"","personIds":["bgdjgt2pz8b0vu331t58"],"projectId":"pti","start":"2026-11-30","tentative":false,"title":"PTI","updatedAt":1796108655016,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-sama6":{"end":"2026-12-04","exact":true,"kind":"project","notes":"","people":"","personId":"9hl5lgg3wnys6e4h50ze","projectId":"sama6","start":"2026-11-30","tentative":false,"title":"SamA6","updatedAt":1796108106578,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"tt-tc-ipc-service":{"end":"2026-12-18","exact":false,"kind":"project","notes":"","personId":"","projectId":"tc-ipc-service","start":"2026-12-14","tentative":false,"title":"TC IPC service"},"tt-tc304-ipc":{"end":"2027-03-05","exact":false,"kind":"project","notes":"","personId":"","projectId":"tc304-ipc","start":"2027-03-01","tentative":false,"title":"TC304 IPC"},"v66liu1fr3ul36u0qhlz":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-27","exact":true,"kind":"project","notes":"","personIds":[],"projectId":"nanya-pbf3","start":"2026-12-07","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796108584178,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"},"ytxdsi5351kukwws2c4s":{"createdBy":"u_7UuKZ2u_KenbrjqJHgdWLw","end":"2026-12-25","exact":true,"kind":"project","notes":"","people":"","personId":"nkz4a0uur9efc05v364f","projectId":"nanya-pbf3","start":"2026-12-14","tentative":false,"title":"Nanya Gueishan PBF-3","updatedAt":1796107886675,"updatedBy":"u_7UuKZ2u_KenbrjqJHgdWLw"}},"projects":{"avanstrate-tf5":{"color":"#7b8ce0","comments":"KD-00054-Lua","name":"Avanstrate TF5 recalibration","num":"","order":3,"sys":"2558317"},"benq":{"color":"#e6194b","comments":"GU-25027","name":"BenQ","num":"","order":14,"sys":"G17250760"},"cmmt-pva04":{"color":"#9467bd","comments":"KD-00664-Bit","name":"CMMT PVA04 relocation","num":"","order":1,"sys":""},"csc":{"color":"#00a35a","comments":"PM & AIMI-D test","name":"CSC","num":"","order":13,"sys":"G14230049"},"eternal":{"color":"#b15928","comments":"","name":"Eternal","num":"","order":8,"sys":"C17260493"},"internal":{"color":"#55606b","comments":"","name":"Internal / office","num":"","order":90,"sys":""},"ipc-laser-gen2":{"color":"#4363d8","comments":"","name":"New IPC laser (Gen.2) test","num":"","order":6,"sys":""},"nanya-pbf3":{"color":"#8c564b","comments":"","name":"Nanya Gueishan PBF-3","num":"G17250775","order":11,"sys":"CP2507125"},"nanya-pbf4":{"color":"#e377c2","comments":"","name":"Nanya Gueishan PBF-4","num":"CP2408145","order":12,"sys":"G17250776"},"neg-pac":{"color":"#ff7f0e","comments":"KD-00327-Skh","name":"NEG PAC","num":"","order":2,"sys":"G15250063"},"pioneer-float-glass":{"color":"#1f77b4","comments":"","name":"Pioneer Float Glass","num":"GP2411349","order":9,"sys":"G18250102"},"pti":{"color":"#2ca02c","comments":"","name":"PTI","num":"CP2601003","order":5,"sys":"G15260067"},"sama6":{"color":"#6a3d9a","comments":"","name":"SamA6","num":"","order":4,"sys":"G14250080"},"tc-ipc-service":{"color":"#bcbd22","comments":"","name":"TC IPC service","num":"","order":10,"sys":""},"tc304-ipc":{"color":"#e6b800","comments":"KD-02245-Stm","name":"TC304 IPC","num":"GP2104174","order":0,"sys":"2558292"},"tc304-mrs":{"color":"#17becf","comments":"Marked ### in the original list","name":"TC304 MRS upgrade","num":"","order":7,"sys":""}},"persons":{"9hl5lgg3wnys6e4h50ze":{"name":"Hunter","order":3},"bgdjgt2pz8b0vu331t58":{"name":"Alan","order":0},"nkz4a0uur9efc05v364f":{"name":"Neo","order":1},"rjzx0n7cddqbx3d0vala":{"name":"Dennis","order":4},"u2wyfda6p11la6jj5qhk":{"name":"Christ","order":2}},"holidays":{"2026-01-01":{"name":"Founding Day"},"2026-02-16":{"name":"Lunar New Year's Eve"},"2026-02-17":{"name":"Lunar New Year"},"2026-02-18":{"name":"Lunar New Year"},"2026-02-19":{"name":"Lunar New Year"},"2026-02-20":{"name":"Lunar New Year"},"2026-02-27":{"name":"Peace Memorial Day (observed)"},"2026-04-03":{"name":"Children's Day"},"2026-04-06":{"name":"Tomb Sweeping Day (observed)"},"2026-05-01":{"name":"Labor Day"},"2026-06-19":{"name":"Dragon Boat Festival"},"2026-09-25":{"name":"Mid-Autumn Festival"},"2026-09-28":{"name":"Teachers' Day"},"2026-10-09":{"name":"National Day (observed)"},"2026-10-26":{"name":"Retrocession Day (observed)"},"2026-12-25":{"name":"Constitution Day"},"2027-01-01":{"name":"Founding Day"},"2027-02-04":{"name":"Lunar New Year"},"2027-02-05":{"name":"Lunar New Year's Eve"},"2027-02-08":{"name":"Lunar New Year"},"2027-02-09":{"name":"Lunar New Year (observed)"},"2027-02-10":{"name":"Lunar New Year (observed)"},"2027-03-01":{"name":"Peace Memorial Day (observed)"},"2027-04-05":{"name":"Tomb Sweeping Day"},"2027-04-06":{"name":"Children's Day (observed)"},"2027-04-30":{"name":"Labor Day (observed)"},"2027-06-09":{"name":"Dragon Boat Festival"},"2027-09-15":{"name":"Mid-Autumn Festival"},"2027-09-28":{"name":"Teachers' Day"},"2027-10-11":{"name":"National Day (observed)"},"2027-10-25":{"name":"Retrocession Day"},"2027-12-24":{"name":"Constitution Day (observed)"},"2027-12-31":{"name":"Founding Day 2028 (observed)"}}}};</script>
+
 <script id="appjs">
 {
 const $ = id => document.getElementById(id);
@@ -945,13 +968,12 @@ $('oDiscard').addEventListener('click', () => {
   location.reload();
 });
 $('oDownload').addEventListener('click', async () => {
-  if (!downloads) { setStatus('Downloads are not available in this view.', true); return; }
+  
   const data = {}; for (const c of COLS) data[c] = S[c];
   const payload = JSON.stringify({snapshotAt: Date.now(), data}).replace(/</g, '\\u003c');
   const css = $('appcss').textContent, js = $('appjs').textContent;
   const html = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Schedule Taiwan (offline)</title>\n<style id="appcss">${css}</style>\n</head>\n<body>\n<div class="offbar" id="offbar"></div>\n${BODY0}\n<script>window.PLANUNG_OFFLINE=${payload};<\/script>\n<script id="appjs">${js}<\/script>\n</body>\n</html>\n`;
-  try { await downloads.save({filename: `Schedule_Taiwan_offline_${ds(TODAY)}.html`, data: html}); setStatus('Offline copy saved. Open it in Chrome or Edge.'); }
-  catch (e) { if (e?.code !== 'declined') setStatus('Could not save the offline copy: ' + (e?.message || e?.code), true); }
+  saveLocalFile(`Schedule_Taiwan_offline_${ds(TODAY)}.html`, html, 'text/html'); setStatus('Offline copy downloaded.');
 });
 let pending = [];
 $('oFile').addEventListener('change', async ev => {
@@ -991,37 +1013,62 @@ $('oApply').addEventListener('click', async () => {
   $('oApply').disabled = false; $('odlg').close(); pending = [];
 });
 
-/* ---------- data ---------- */
+/* ---------- Supabase cloud database + authentication ---------- */
 render();
-(async () => {
-  if (OFF) {
-    db = makeLocalDb(); S.canWrite = true;
-    offStatus();
-    for (const col of COLS) db.collection(col).onSnapshot(snap => { const o = {}; for (const d of snap.docs) o[d.id] = d.data(); S[col] = o; render(); if ($('mdlg').open) renderManage(); });
-    setStatus('Working offline. Changes stay in this browser until you export them.');
-    return;
-  }
-  const timer = setTimeout(() => setStatus('The plan can’t be reached yet. Check your connection; it will load by itself.', true), 10000);
-  [db, user, downloads] = await Promise.all([claude.use('db'), claude.use('user'), claude.use('downloads')]);
-  if (!db) { clearTimeout(timer); setStatus('Sign in to claude.ai to see the shared plan.', true); return; }
-  S.me = user ? await user.id().catch(() => null) : null;
-  const cw = user ? await user.can('data.write').catch(() => null) : null;
-  S.canWrite = cw !== false;
-  let loaded = {entries:false, projects:false, persons:false, holidays:false}, rt;
-  const sched = () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { render(); if ($('mdlg').open) renderManage(); }); };
-  for (const col of COLS) {
-    db.collection(col).onSnapshot(snap => {
-      const o = {}; for (const d of snap.docs) if (d.exists) o[d.id] = d.data();
-      S[col] = o;
-      if (!snap.metadata.fromCache) loaded[col] = true;
-      if (loaded.entries && loaded.projects && loaded.persons && loaded.holidays) {
-        clearTimeout(timer);
-        const n = Object.keys(S.entries).length;
-        setStatus(!Object.keys(S.persons).length ? 'Start by adding people under “People & projects”.' : n ? `${n} entries · ${S.canWrite ? 'drag a project onto a person, or click an empty spot to add; hover a bar or project for details' : 'view only'}` : 'No entries yet. Drag a project onto a person to start.');
-      }
-      sched();
-    }, e => { clearTimeout(timer); setStatus(e?.code === 'revoked' ? 'Access to this plan has ended.' : 'The plan could not be loaded.', true); });
-  }
+let cloudClient = null, cloudChannels = [], activeUid = null;
+function makeCloudDb(client){
+  return { collection: col => ({
+    doc: id => {
+      const key = id || crypto.randomUUID();
+      return { id:key,
+        set: async data => { const {error}=await client.from('schedule_records').upsert({collection:col,id:key,data},{onConflict:'collection,id'}); if(error) throw error; },
+        delete: async () => { const {error}=await client.from('schedule_records').delete().eq('collection',col).eq('id',key); if(error) throw error; }
+      };
+    },
+    add: async data => { const id=crypto.randomUUID(); const d={id,set:async value=>{const {error}=await client.from('schedule_records').upsert({collection:col,id,data:value},{onConflict:'collection,id'});if(error)throw error;}}; await d.set(data); return d; },
+    onSnapshot: (cb, onError) => {
+      let alive=true, channel=null;
+      const load=async()=>{const {data,error}=await client.from('schedule_records').select('id,data').eq('collection',col); if(error){onError?.(error);return;} if(!alive)return; cb({docs:(data||[]).map(r=>({id:r.id,exists:true,data:()=>r.data})),metadata:{fromCache:false}});};
+      load();
+      channel=client.channel('schedule-'+col+'-'+crypto.randomUUID()).on('postgres_changes',{event:'*',schema:'public',table:'schedule_records',filter:'collection=eq.'+col},()=>load()).subscribe((status)=>{if(status==='CHANNEL_ERROR')onError?.(new Error('Realtime connection failed'));});
+      cloudChannels.push(channel);
+      return ()=>{alive=false; if(channel)client.removeChannel(channel);};
+    }
+  })};
+}
+function authMessage(message){$('authError').textContent=message||'';}
+$('loginForm').addEventListener('submit',async ev=>{
+  ev.preventDefault(); if(!cloudClient)return;
+  const button=$('loginButton'); button.disabled=true; button.textContent='Signing in…'; authMessage('');
+  try { const {error}=await cloudClient.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value}); if(error)throw error; }
+  catch(e){authMessage(e.message||'Sign in failed.');}
+  finally{button.disabled=false;button.textContent='Sign in';}
+});
+$('signout').addEventListener('click',async()=>{if(cloudClient)await cloudClient.auth.signOut();});
+function clearCloud(){for(const c of cloudChannels)cloudClient?.removeChannel(c);cloudChannels=[];db=null;S.canWrite=false;S.me=null;activeUid=null;for(const c of COLS)S[c]={};render();}
+async function startCloud(session){
+  const uid=session?.user?.id;
+  if(!uid){clearCloud();$('authGate').hidden=false;$('signout').hidden=true;setStatus('Please sign in to load the shared schedule.');return;}
+  if(activeUid===uid)return;
+  clearCloud(); activeUid=uid; S.me=uid; S.canWrite=true; db=makeCloudDb(cloudClient); user=null;
+  $('authGate').hidden=true;$('signout').hidden=false;
+  setStatus('Connecting to the shared cloud schedule…');
+  let loaded={entries:false,projects:false,persons:false,holidays:false};
+  for(const col of COLS){db.collection(col).onSnapshot(snap=>{
+    const o={};for(const d of snap.docs)if(d.exists)o[d.id]=d.data();S[col]=o;loaded[col]=true;
+    if(Object.values(loaded).every(Boolean)){const n=Object.keys(S.entries).length;setStatus(!Object.keys(S.persons).length?'Start by adding people under “People & projects”.':n?`${n} entries · shared live schedule · changes sync automatically`:'No entries yet. Drag a project onto a person to start.');}
+    render();if($('mdlg').open)renderManage();
+  },e=>setStatus('Cloud data could not be loaded: '+(e.message||'check Supabase permissions'),true));}
+}
+(async()=>{
+  if(OFF){$('authGate').hidden=true;$('signout').hidden=true;db=makeLocalDb();S.canWrite=true;offStatus();for(const col of COLS)db.collection(col).onSnapshot(snap=>{const o={};for(const d of snap.docs)o[d.id]=d.data();S[col]=o;render();if($('mdlg').open)renderManage();});setStatus('Working offline. Changes stay in this browser until exported.');return;}
+  const cfg=window.SUPABASE_CONFIG||{};
+  if(!cfg.url||!cfg.anonKey||!window.supabase?.createClient){$('authGate').hidden=false;authMessage('Setup required: copy config.example.js to config.js and enter your Supabase URL and anon key.');setStatus('Supabase is not configured.',true);return;}
+  cloudClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const {data,error}=await cloudClient.auth.getSession();
+  if(error){authMessage(error.message);return;}
+  await startCloud(data.session);
+  cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>startCloud(session),0);});
 })();
 }
 </script>
