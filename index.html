@@ -495,12 +495,12 @@ $('ef').addEventListener('submit', async ev => {
   try { await ref.set(data); setStatus('Saved.'); } catch (e) { writeFailed(e); }
 });
 $('fDel').addEventListener('click', async () => {
-  if (!editing || !db) return;
+  if (!editing || !db || !S.canWrite) return;
   const id = editing, old = S.entries[id]; $('dlg').close();
   try { await db.collection('entries').doc(id).delete(); undoData = {id, data: old}; toast(`Deleted “${old.title}”.`); } catch (e) { writeFailed(e); }
 });
 $('undo').addEventListener('click', async () => {
-  if (!undoData) return; const u = undoData, {id, data} = u; undoData = null; $('toast').classList.remove('show');
+  if (!undoData || !S.canWrite) return; const u = undoData, {id, data} = u; undoData = null; $('toast').classList.remove('show');
   if (u.multi) { try { for (const x of u.multi) await db.collection('entries').doc(x).delete(); } catch (e) { writeFailed(e); } return; }
   try { if (data) await db.collection('entries').doc(id).set(data); else await db.collection('entries').doc(id).delete(); } catch (e) { writeFailed(e); }
 });
@@ -560,7 +560,7 @@ async function endSize(ev, cancel){
   const z = sizing; sizing = null; sizedAt = Date.now();
   document.body.classList.remove('sizing'); hideHc();
   const changed = !cancel && (z.ns !== z.s || z.ne !== z.en);
-  if (!changed || !db) { dragRender = false; render(); return; }
+  if (!changed || !db || !S.canWrite) { dragRender = false; render(); return; }
   const old = S.entries[z.id];
   try {
     await db.collection('entries').doc(z.id).set({...old, start: ds(z.ns), end: ds(z.ne), exact: true, updatedBy: S.me || '', updatedAt: Date.now()});
@@ -653,6 +653,7 @@ document.addEventListener('pointerdown', ev => { if (!ctx.hidden && !ctx.contain
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ctx.hidden) closeCtx(); });
 addEventListener('resize', closeCtx); $('board').addEventListener('scroll', closeCtx, {passive: true});
 async function saveEntry(id, data, msg){
+    if (!db || !S.canWrite) return;
   const old = S.entries[id] || null;
   try {
     await db.collection('entries').doc(id).set({...data, updatedBy: S.me || '', updatedAt: Date.now()});
@@ -660,6 +661,7 @@ async function saveEntry(id, data, msg){
   } catch (e) { writeFailed(e); }
 }
 async function newEntry(data, msg){
+    if (!db || !S.canWrite) return;
   const ref = db.collection('entries').doc();
   try {
     await ref.set({tentative: false, notes: '', exact: true, ...data, createdBy: S.me || '', updatedBy: S.me || '', updatedAt: Date.now()});
@@ -775,7 +777,7 @@ async function endDrag(ev, cancel){
   const t = !cancel && d0.ghost ? dropTarget(ev.clientX, ev.clientY) : null;
   clearDrop(); d0.ghost?.remove(); document.body.classList.remove('dragging');
   setTimeout(() => { drag = null; if (dragRender) { dragRender = false; render(); } }, 0);
-  if (!t || !db) return;
+  if (!t || !db || !S.canWrite) return;
   const px = S.W/7, lo = Number($('board').dataset.lo);
   const m = mondayOf(lo + Math.floor((ev.clientX - t.tr.getBoundingClientRect().left)/px));
   const hol = d0.id === '__hol';
@@ -828,6 +830,7 @@ $('mdlg').addEventListener('change', async ev => {
   } catch (e) { writeFailed(e); }
 });
 async function moveUp(col, id){
+    if (!db || !S.canWrite) return;
   const xs = sortBy(S[col],'order'), i = xs.findIndex(x => x[0] === id); if (i < 1) return;
   const [a, b] = [xs[i-1], xs[i]], oa = a[1].order ?? i-1, ob = (b[1].order ?? i) === oa ? oa+1 : (b[1].order ?? i);
   await db.collection(col).doc(b[0]).set({...b[1], order: oa});
@@ -1045,18 +1048,22 @@ $('loginForm').addEventListener('submit',async ev=>{
   finally{button.disabled=false;button.textContent='Sign in';}
 });
 $('signout').addEventListener('click',async()=>{if(cloudClient)await cloudClient.auth.signOut();});
-function clearCloud(){for(const c of cloudChannels)cloudClient?.removeChannel(c);cloudChannels=[];db=null;S.canWrite=false;S.me=null;activeUid=null;for(const c of COLS)S[c]={};render();}
+function clearCloud(){for(const c of cloudChannels)cloudClient?.removeChannel(c);cloudChannels=[];db=null;S.canWrite=false;S.me=null;activeUid=null;$('add').hidden=true;$('manage').hidden=true;for(const c of COLS)S[c]={};render();}
 async function startCloud(session){
   const uid=session?.user?.id;
   if(!uid){clearCloud();$('authGate').hidden=false;$('signout').hidden=true;setStatus('Please sign in to load the shared schedule.');return;}
   if(activeUid===uid)return;
-  clearCloud(); activeUid=uid; S.me=uid; S.canWrite=true; db=makeCloudDb(cloudClient); user=null;
+  const userEmail=(session?.user?.email||'').trim().toLowerCase();
+  const isViewer=userEmail==='servicetwn@drschenk.com';
+  clearCloud(); activeUid=uid; S.me=uid; S.canWrite=!isViewer; db=makeCloudDb(cloudClient); user=null;
+  $('add').hidden=isViewer;
+  $('manage').hidden=isViewer;
   $('authGate').hidden=true;$('signout').hidden=false;
-  setStatus('Connecting to the shared cloud schedule…');
+  setStatus(isViewer ? 'Read-only access · connecting to the shared schedule…' : 'Connecting to the shared cloud schedule…');
   let loaded={entries:false,projects:false,persons:false,holidays:false};
   for(const col of COLS){db.collection(col).onSnapshot(snap=>{
     const o={};for(const d of snap.docs)if(d.exists)o[d.id]=d.data();S[col]=o;loaded[col]=true;
-    if(Object.values(loaded).every(Boolean)){const n=Object.keys(S.entries).length;setStatus(!Object.keys(S.persons).length?'Start by adding people under “People & projects”.':n?`${n} entries · shared live schedule · changes sync automatically`:'No entries yet. Drag a project onto a person to start.');}
+    if(Object.values(loaded).every(Boolean)){const n=Object.keys(S.entries).length;setStatus(isViewer ? `${n} entries · view only · shared live schedule` : (!Object.keys(S.persons).length?'Start by adding people under “People & projects”.':n?`${n} entries · shared live schedule · changes sync automatically`:'No entries yet. Drag a project onto a person to start.'));}
     render();if($('mdlg').open)renderManage();
   },e=>setStatus('Cloud data could not be loaded: '+(e.message||'check Supabase permissions'),true));}
 }
