@@ -161,7 +161,7 @@ dialog::backdrop{background:rgba(20,20,20,.45)}
 </style>
 </head>
 <body>
-<div id="authGate">
+<div id="authGate" hidden>
   <form class="authbox" id="loginForm">
     <h2>Schedule Taiwan</h2>
     <p>Sign in to access the shared team schedule. Accounts are managed by the system administrator.</p>
@@ -180,10 +180,11 @@ dialog::backdrop{background:rgba(20,20,20,.45)}
     <div class="years" id="years"></div>
     <input id="q" type="search" placeholder="Search entries" aria-label="Search entries">
     <select id="zoom" aria-label="Zoom"><option value="56">Compact</option><option value="98" selected="">Normal</option><option value="154">Wide</option></select>
-    <button id="add" class="primary" type="button">+ New entry</button>
-    <button id="manage" type="button">People &amp; projects</button>
-    <button id="offline" type="button">Export</button>
-    <button id="signout" type="button">Sign out</button>
+    <button id="add" class="primary" type="button" hidden>+ New entry</button>
+    <button id="manage" type="button" hidden>People &amp; projects</button>
+    <button id="offline" type="button" hidden>Export</button>
+    <button id="adminLogin" type="button">Admin login</button>
+    <button id="signout" type="button" hidden>Sign out</button>
   </div>
 </header>
 <div id="status" class="status">Loading the schedule…</div>
@@ -653,7 +654,7 @@ document.addEventListener('pointerdown', ev => { if (!ctx.hidden && !ctx.contain
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ctx.hidden) closeCtx(); });
 addEventListener('resize', closeCtx); $('board').addEventListener('scroll', closeCtx, {passive: true});
 async function saveEntry(id, data, msg){
-    if (!db || !S.canWrite) return;
+  if (!S.canWrite || !db) return;
   const old = S.entries[id] || null;
   try {
     await db.collection('entries').doc(id).set({...data, updatedBy: S.me || '', updatedAt: Date.now()});
@@ -661,7 +662,7 @@ async function saveEntry(id, data, msg){
   } catch (e) { writeFailed(e); }
 }
 async function newEntry(data, msg){
-    if (!db || !S.canWrite) return;
+  if (!S.canWrite || !db) return;
   const ref = db.collection('entries').doc();
   try {
     await ref.set({tentative: false, notes: '', exact: true, ...data, createdBy: S.me || '', updatedBy: S.me || '', updatedAt: Date.now()});
@@ -830,7 +831,7 @@ $('mdlg').addEventListener('change', async ev => {
   } catch (e) { writeFailed(e); }
 });
 async function moveUp(col, id){
-    if (!db || !S.canWrite) return;
+  if (!S.canWrite || !db) return;
   const xs = sortBy(S[col],'order'), i = xs.findIndex(x => x[0] === id); if (i < 1) return;
   const [a, b] = [xs[i-1], xs[i]], oa = a[1].order ?? i-1, ob = (b[1].order ?? i) === oa ? oa+1 : (b[1].order ?? i);
   await db.collection(col).doc(b[0]).set({...b[1], order: oa});
@@ -1048,32 +1049,38 @@ $('loginForm').addEventListener('submit',async ev=>{
   finally{button.disabled=false;button.textContent='Sign in';}
 });
 $('signout').addEventListener('click',async()=>{if(cloudClient)await cloudClient.auth.signOut();});
-function clearCloud(){for(const c of cloudChannels)cloudClient?.removeChannel(c);cloudChannels=[];db=null;S.canWrite=false;S.me=null;activeUid=null;$('add').hidden=true;$('manage').hidden=true;for(const c of COLS)S[c]={};render();}
+$('adminLogin').addEventListener('click',()=>{authMessage('');$('authGate').hidden=false;$('loginEmail').value='alanjiayuan@gmail.com';$('loginPassword').value='';$('loginPassword').focus();});
+// Allow visitors to dismiss the login panel without authenticating.
+$('authGate').addEventListener('keydown', ev=>{if(ev.key==='Escape'){$('authGate').hidden=true;}});
+function clearCloud(){for(const c of cloudChannels)cloudClient?.removeChannel(c);cloudChannels=[];db=null;S.canWrite=false;S.me=null;activeUid=null;for(const c of COLS)S[c]={};render();}
 async function startCloud(session){
-  const uid=session?.user?.id;
-  if(!uid){clearCloud();$('authGate').hidden=false;$('signout').hidden=true;setStatus('Please sign in to load the shared schedule.');return;}
-  if(activeUid===uid)return;
-  const userEmail=(session?.user?.email||'').trim().toLowerCase();
-  const isViewer=userEmail==='servicetwn@drschenk.com';
-  clearCloud(); activeUid=uid; S.me=uid; S.canWrite=!isViewer; db=makeCloudDb(cloudClient); user=null;
-  $('add').hidden=isViewer;
-  $('manage').hidden=isViewer;
-  $('authGate').hidden=true;$('signout').hidden=false;
-  setStatus(isViewer ? 'Read-only access · connecting to the shared schedule…' : 'Connecting to the shared cloud schedule…');
+  const uid=session?.user?.id || null;
+  const principal=uid || '__public_viewer__';
+  if(activeUid===principal)return;
+  const email=(session?.user?.email || '').trim().toLowerCase();
+  const isAdmin=!!uid && email==='alanjiayuan@gmail.com';
+  clearCloud(); activeUid=principal; S.me=uid; S.canWrite=isAdmin; db=makeCloudDb(cloudClient); user=null;
+  $('authGate').hidden=true;
+  $('adminLogin').hidden=!!uid;
+  $('signout').hidden=!uid;
+  $('add').hidden=!isAdmin;
+  $('manage').hidden=!isAdmin;
+  $('offline').hidden=!isAdmin;
+  setStatus(isAdmin?'Admin · connecting to shared schedule…':'View only · connecting to shared schedule…');
   let loaded={entries:false,projects:false,persons:false,holidays:false};
   for(const col of COLS){db.collection(col).onSnapshot(snap=>{
     const o={};for(const d of snap.docs)if(d.exists)o[d.id]=d.data();S[col]=o;loaded[col]=true;
-    if(Object.values(loaded).every(Boolean)){const n=Object.keys(S.entries).length;setStatus(isViewer ? `${n} entries · view only · shared live schedule` : (!Object.keys(S.persons).length?'Start by adding people under “People & projects”.':n?`${n} entries · shared live schedule · changes sync automatically`:'No entries yet. Drag a project onto a person to start.'));}
+    if(Object.values(loaded).every(Boolean)){const n=Object.keys(S.entries).length;setStatus(isAdmin ? `${n} entries · Admin · changes sync automatically` : `${n} entries · view only · shared live schedule`);}
     render();if($('mdlg').open)renderManage();
   },e=>setStatus('Cloud data could not be loaded: '+(e.message||'check Supabase permissions'),true));}
 }
 (async()=>{
-  if(OFF){$('authGate').hidden=true;$('signout').hidden=true;db=makeLocalDb();S.canWrite=true;offStatus();for(const col of COLS)db.collection(col).onSnapshot(snap=>{const o={};for(const d of snap.docs)o[d.id]=d.data();S[col]=o;render();if($('mdlg').open)renderManage();});setStatus('Working offline. Changes stay in this browser until exported.');return;}
+  if(OFF){$('authGate').hidden=true;$('adminLogin').hidden=true;$('signout').hidden=true;$('add').hidden=false;$('manage').hidden=false;$('offline').hidden=false;db=makeLocalDb();S.canWrite=true;offStatus();for(const col of COLS)db.collection(col).onSnapshot(snap=>{const o={};for(const d of snap.docs)o[d.id]=d.data();S[col]=o;render();if($('mdlg').open)renderManage();});setStatus('Working offline. Changes stay in this browser until exported.');return;}
   const cfg=window.SUPABASE_CONFIG||{};
   if(!cfg.url||!cfg.anonKey||!window.supabase?.createClient){$('authGate').hidden=false;authMessage('Setup required: copy config.example.js to config.js and enter your Supabase URL and anon key.');setStatus('Supabase is not configured.',true);return;}
   cloudClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   const {data,error}=await cloudClient.auth.getSession();
-  if(error){authMessage(error.message);return;}
+  if(error){authMessage(error.message);$('authGate').hidden=false;return;}
   await startCloud(data.session);
   cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>startCloud(session),0);});
 })();
